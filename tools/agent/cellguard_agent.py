@@ -61,6 +61,12 @@ def map_termux(cells: list[dict], location: dict | None, now: str | None = None)
             o["mcc"], o["mnc"] = str(mcc).zfill(3), str(mnc).zfill(2)
         o["lac_tac"] = _v(c, "tac", "lac")
         o["cell_identity"] = _v(c, "nci", "ci", "cid")
+        if not o["registered"] and "mcc" not in o:
+            # Neighbour cells: many modems report 0 for identities they did not decode; that is "unknown", not cell 0.
+            if o["cell_identity"] == 0:
+                o["cell_identity"] = None
+            if o["lac_tac"] == 0:
+                o["lac_tac"] = None
         o["pci"] = _v(c, "pci", "psc", "bsic")
         o["arfcn"] = _v(c, "nrarfcn", "earfcn", "uarfcn", "arfcn")
         if rat == "5G":
@@ -113,7 +119,7 @@ class Client:
         data = json.dumps(payload).encode()
         for i in range(tries):
             req = urllib.request.Request(self.base + path, data=data, method="POST", headers={
-                "Content-Type": "application/json", "X-Device-Token": self.token, "User-Agent": "cellguard-agent/2.3"})
+                "Content-Type": "application/json", "X-Device-Token": self.token, "User-Agent": "cellguard-agent/2.3.2"})
             try:
                 with urllib.request.urlopen(req, timeout=30, context=self.ctx) as r:
                     return json.loads(r.read() or b"{}")

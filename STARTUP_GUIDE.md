@@ -1,4 +1,4 @@
-# CELLGUARD v2.3.1 — Startup Guide
+# CELLGUARD v2.3.2 — Startup Guide
 
 This guide takes you from a fresh computer to a running CELLGUARD dashboard, step by step. You can set it up in two
 ways:

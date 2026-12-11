@@ -124,7 +124,7 @@ Also:
 |---|---|
 | **Live Monitor** | the phone turns *online*; the latest cell observations (RAT, PLMN, TAC, cell ID, PCI, RSRP/RSRQ/SINR) with the phone's position |
 | **Cellular Tower Map** | the **serving cell**. If it is in your reference list (section 2), its reference position is used and your readings are matched to it. Otherwise it appears as a new cell, *ESTIMATED*: first at the phone's position with 5 km precision, then, from the 3rd located reading on, at the **signal-weighted centroid** of where the phone heard it, with a computed precision circle (300 m–5 km). |
-| **Signal Analytics / Cell Information** | RSRP, RSRQ, SINR and RSSI time series for that cell, labelled VERIFIED_SOURCE (uncalibrated handset; RSRP stored with σ = 3 dB, RSRQ σ = 1.25 dB, after 3GPP TS 36.133) |
+| **Signal Analytics / Cell Information** | RSRP, RSRQ, SINR and RSSI time series for that cell, labelled VERIFIED_SOURCE (uncalibrated handset; RSRP stored with σ = 3 dB, RSRQ σ = 1.25 dB, after 3GPP TS 36.133 for LTE and TS 38.133 for 5G NR) |
 | **Alert Center** | indicators such as an unknown cell, a parameter mismatch against the reference, a 4G/5G→2G fallback, or an RSRP jump, each as an UNCLASSIFIED observation for an analyst to review |
 
 **How accurate are the positions?** A phone cannot measure where a tower is; it only hears it. The centroid of the
@@ -136,8 +136,16 @@ walk, not a general accuracy figure. More walks around a
 tower, from different directions, give a better estimate.
 
 **Why are neighbour cells missing from the map?** Android reports a neighbour cell's PCI and signal, but usually not
-its global cell ID, so it cannot be identified uniquely. Neighbours are shown in Live Monitor but not placed on the
-map.
+its global cell ID, so it cannot be identified uniquely. Many modems send 0 for an identity they did not decode;
+CELLGUARD shows that as "—". Neighbours are shown in Live Monitor but not placed on the map.
+
+**Match says "no reference list".** No reference towers are loaded for your phone's network (PLMN, e.g. `404-49`),
+so there is nothing to compare against and the *unknown cell* rule is off for it. Live Monitor names the networks
+concerned. Load towers for your area (section 2) to turn the rule on.
+
+**My phone doesn't move.** Then every reading is taken at the same spot, and a cell first seen live can only be
+placed at the phone's own position. Walk or drive around the area to improve the estimate, or load reference
+towers (section 2).
 
 ---
 

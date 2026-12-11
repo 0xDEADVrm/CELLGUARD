@@ -13,12 +13,12 @@ interface Device {
 interface Obs {
   id: number; device: string; observed_at: string; rat: string; mcc: string | null; mnc: string | null; lac_tac: number | null;
   cell_identity: number | null; pci: number | null; arfcn: number | null; registered: boolean; rsrp: number | null; rsrq: number | null;
-  sinr: number | null; rssi: number | null; probe_lat: number | null; probe_lon: number | null; match_source: string | null; matched_cell_id: number | null;
+  sinr: number | null; rssi: number | null; probe_lat: number | null; probe_lon: number | null; match_source: string | null; matched_cell_id: number | null; reference_available: boolean | null;
 }
 interface Sweep { id: number; device: string; observed_at: string; f_start_hz: number; bin_hz: number; power_db: number[]; noise_floor_db: number; occupancy: number; peak_hz: number; peak_db: number; units: string }
 interface Alert { id: number; severity: string; title: string; category: string; created_at: string; data_status: string; detector: string; status: string }
 interface Status {
-  now_utc: string; scope: string; devices: Device[]; online: number; opencellid_configured: boolean;
+  now_utc: string; scope: string; devices: Device[]; online: number; opencellid_configured: boolean; plmns_without_reference: string[];
   counts: { observations_24h: number; observations_total: number; sweeps_24h: number; sweeps_total: number; alerts_24h: number; observed_cells: number; reference_cells: number };
   observations: Obs[]; latest_sweeps: Sweep[]; noise_floor_history: Record<string, { t: string; noise_floor_db: number; occupancy: number }[]>; alerts: Alert[];
 }
@@ -108,15 +108,20 @@ python3 cellguard_agent.py --server ${server} ${created.kind === "phone" ? "phon
       </div>
 
       <Card title="Cell reports from phones (latest 50)" className="mt-4">
+        {!!st?.plmns_without_reference?.length && <div className="mb-3"><Note tone="warn">
+          Your phones are on network{st.plmns_without_reference.length > 1 ? "s" : ""} <b className="mono">{st.plmns_without_reference.join(", ")}</b>, which
+          {st.plmns_without_reference.length > 1 ? " have" : " has"} no reference towers loaded, so the unknown-cell check is off for
+          {st.plmns_without_reference.length > 1 ? " them" : " it"}. Fetch an OpenCelliD area around you (below), or import a CSV under
+          Settings &amp; Admin → Data sources.</Note></div>}
         {st?.observations.length ? <div className="max-h-96 overflow-auto"><table className="tbl"><thead><tr><th>UTC</th><th>Device</th><th>RAT</th><th>PLMN</th><th>TAC/LAC</th><th>Cell ID</th><th>PCI</th><th>ARFCN</th><th>RSRP</th><th>RSRQ</th><th>SINR</th><th>RSSI</th><th>Match</th></tr></thead>
           <tbody>{st.observations.map((o) => <tr key={o.id} className={o.registered ? "" : "text-slate-500"}>
             <td className="whitespace-nowrap text-xs">{fmt.utc(o.observed_at)}</td><td className="text-xs">{o.device}</td><td>{o.rat}{o.registered && <span className="ml-1 text-[10px] text-emerald-300">serving</span>}</td>
             <td className="mono text-xs">{o.mcc ? `${o.mcc}-${o.mnc}` : "—"}</td><td>{o.lac_tac ?? "—"}</td><td className="mono text-xs">{o.cell_identity ?? "—"}</td><td>{o.pci ?? "—"}</td><td>{o.arfcn ?? "—"}</td>
             <td>{fmt.num(o.rsrp, 0)}</td><td>{fmt.num(o.rsrq, 1)}</td><td>{fmt.num(o.sinr, 1)}</td><td>{fmt.num(o.rssi, 0)}</td>
-            <td>{o.match_source === "reference" ? <Pill tone="green">reference</Pill> : o.match_source === "observed" ? <Pill tone="amber">not in reference</Pill> : <span className="text-xs">—</span>}
+            <td>{o.match_source === "reference" ? <Pill tone="green">reference</Pill> : o.match_source === "observed" ? (o.reference_available === false ? <Pill>no reference list</Pill> : <Pill tone="amber">not in reference</Pill>) : <span className="text-xs">—</span>}
               {o.matched_cell_id && <Link className="ml-1 text-[10px] text-sky-300" to={`/cell/${o.matched_cell_id}`}>cell</Link>}</td></tr>)}</tbody></table></div>
           : <p className="text-sm text-slate-500">No cell reports yet.</p>}
-        <p className="mt-2 text-xs text-slate-500">Handset values are the modem's own reports (3GPP TS 36.133 RSRP accuracy ±6 dB). Serving-cell values of matched cells also appear in Signal Analytics as VERIFIED_SOURCE measurements; cells first seen live are placed at the device position (ESTIMATED, ±5 km), then from the 3rd located report at the signal-weighted centroid of the reports, with a computed precision.</p>
+        <p className="mt-2 text-xs text-slate-500">Handset values are the modem's own reports (RSRP accuracy per 3GPP TS 36.133 for LTE and TS 38.133 for NR, roughly ±6 dB absolute). Neighbour cells usually report only a PCI; Cell ID "—" means the modem did not decode it. Serving-cell values of matched cells also appear in Signal Analytics as VERIFIED_SOURCE measurements; cells first seen live are placed at the device position (ESTIMATED, ±5 km), then from the 3rd located report at the signal-weighted centroid of the reports, with a computed precision. A phone that stays in one place can only place a tower at its own position: move around to improve the estimate.</p>
       </Card>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">

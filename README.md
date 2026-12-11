@@ -1,6 +1,6 @@
 # CELLGUARD
 
-**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.3.1)
+**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.3.2)
 
 CELLGUARD is a research and education platform that brings together:
 
@@ -74,7 +74,7 @@ Full details are in [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md)
 > ([PDF](docs/CELLGUARD_Startup_Guide.pdf)). It covers Windows, macOS and Linux, Docker, a first tour and
 > troubleshooting. The full project report is [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf).
 > The explainer slides and video are in [docs/presentation/](docs/presentation/), and the whole project as one
-> download is [releases/CELLGUARD_v2.3.1.zip](releases/CELLGUARD_v2.3.1.zip).
+> download is [releases/CELLGUARD_v2.3.2.zip](releases/CELLGUARD_v2.3.2.zip).
 
 Requirements:
 * Python 3.12+ (tested with 3.13);

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.2 — 2026-12-11
+
+Fixes found with the first real Android phone (5G NR on an Indian network).
+
+### Fixed
+* **Neighbour cells showed Cell ID `0`.** Many modems report 0 for a neighbour identity they did not decode.
+  For neighbour cells without a network code, 0 is now stored as "unknown" (shown as "—"), both in the phone
+  agent and in the engine.
+* **"not in reference" was shown when no reference list exists for the phone's network.** The Match column now
+  says *no reference list*, and Live Monitor names the networks that need reference towers. As before, no
+  unknown-cell alert is raised without a reference list.
+* **The "Reference cells" count included cells discovered by phones.** It now counts only imported or fetched
+  reference cells, and "Cells seen live" ignores neighbours without an identity.
+* The measurement note now cites 3GPP TS 38.133 for 5G NR next to TS 36.133 for LTE. It also explains that a
+  phone that stays in one place can only place a tower at its own position.
+
 ## 2.3.1 — 2026-12-11
 
 ### Fixed

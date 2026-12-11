@@ -94,6 +94,12 @@ def normalise(r: dict) -> dict:
         o["mcc"] = o["mnc"] = None
     o["lac_tac"], o["cell_identity"], o["pci"], o["arfcn"] = (_int(r, "lac_tac"), _int(r, "cell_identity"),
                                                               _int(r, "pci"), _int(r, "arfcn"))
+    if not o["registered"] and o["mcc"] is None:
+        # Neighbour cells: many modems report 0 instead of "unavailable" for identities they did not decode.
+        if o["cell_identity"] == 0:
+            o["cell_identity"] = None
+        if o["lac_tac"] == 0:
+            o["lac_tac"] = None
     if o["lac_tac"] is not None and o["cell_identity"] is not None:
         validate_cell_identifiers(rat, o["lac_tac"], o["cell_identity"], o["pci"] if rat in ("3G", "4G", "5G") else None)
     elif o["pci"] is not None:

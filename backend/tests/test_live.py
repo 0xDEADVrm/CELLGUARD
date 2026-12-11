@@ -375,3 +375,45 @@ def test_opencellid_area_cap_and_country_filter(tmp_path):
     assert r.returncode == 0, r.stderr
     lines = dst.read_text().splitlines()
     assert lines[0].startswith("radio,mcc,net") and len(lines) == 2 and ",307457," in lines[1]
+
+
+def test_real_phone_nr_neighbours_and_missing_reference_list(client, admin_h, viewer_h):
+    """Real handset data (regression): NR neighbours report cell id 0 for "not decoded", and a PLMN without a
+    reference list must be shown as such, not as "not in reference"."""
+    tok = _register(client, admin_h, "phone-nr", "phone")["token"]
+    serving = {"rat": "5G", "registered": True, "mcc": "404", "mnc": "49", "lac_tac": 31654,
+               "cell_identity": 10332207415, "pci": 389, "rsrp": -96, "rsrq": -11, "sinr": 13,
+               "lat": 17.385, "lon": 78.4867, "loc_accuracy_m": 8}
+    neigh = {"rat": "5G", "registered": False, "cell_identity": 0, "lac_tac": 0, "pci": 781, "rsrp": -118,
+             "rsrq": -17, "sinr": -9}
+    r = client.post("/api/live/ingest/cells", headers={"X-Device-Token": tok},
+                    json={"observations": [serving | {"observed_at": _now()}, neigh | {"observed_at": _now()}]})
+    assert r.status_code == 200 and r.json()["accepted"] == 2, r.text
+    st = client.get("/api/live/status", headers=viewer_h).json()
+    mine = [o for o in st["observations"] if o["device"] == "phone-nr"]
+    nb = next(o for o in mine if not o["registered"])
+    sv = next(o for o in mine if o["registered"])
+    assert nb["cell_identity"] is None and nb["lac_tac"] is None and nb["pci"] == 781
+    assert sv["cell_identity"] == 10332207415 and sv["match_source"] == "observed"
+    assert sv["reference_available"] is False and nb["reference_available"] is None
+    assert "404-49" in st["plmns_without_reference"]
+    # the live-discovered cell is not counted as a reference cell
+    n_ref = st["counts"]["reference_cells"]
+    csv_text = ("radio,mcc,net,area,cell,unit,lon,lat,range,samples,changeable,created,updated,averageSignal\n"
+                "NR,404,49,31654,10332200000,0,78.49,17.39,1000,5,1,1700000000,1700000000,0\n")
+    r = client.post("/api/network/import/opencellid?license_ref=test-ref", headers=admin_h,
+                    files={"file": ("ref.csv", csv_text, "text/csv")})
+    assert r.status_code == 200 and r.json()["imported"] == 1, r.text
+    st = client.get("/api/live/status", headers=viewer_h).json()
+    assert "404-49" not in st["plmns_without_reference"] and st["counts"]["reference_cells"] == n_ref + 1
+    assert next(o for o in st["observations"] if o["device"] == "phone-nr" and o["registered"])["reference_available"]
+
+
+def test_agent_drops_zero_identity_of_undecoded_neighbours():
+    ag = _agent()
+    out = ag.map_termux([
+        {"type": "nr", "registered": True, "mcc": "404", "mnc": "49", "tac": 31654, "nci": 10332207415, "pci": 389,
+         "ss_rsrp": -96},
+        {"type": "nr", "registered": False, "nci": 0, "tac": 0, "pci": 781, "ss_rsrp": -118}], None, now=_now())
+    assert out[0]["cell_identity"] == 10332207415 and out[0]["lac_tac"] == 31654
+    assert out[1]["cell_identity"] is None and out[1]["lac_tac"] is None and out[1]["pci"] == 781

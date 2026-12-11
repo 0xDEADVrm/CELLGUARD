@@ -19,7 +19,7 @@ from app.live import cells as LC
 from app.live import devices as LD
 from app.live import opencellid_api as OA
 from app.live import sweeps as LS
-from app.models import Alert, Cell, LiveCellObservation, LiveDevice, LiveSpectrumSweep
+from app.models import Alert, Cell, CellSite, LiveCellObservation, LiveDevice, LiveSpectrumSweep, NetworkSource
 
 router = APIRouter(prefix="/api/live", tags=["live"])
 
@@ -159,8 +159,18 @@ async def ingest_sweeps(request: Request, utc_offset_minutes: int = Query(0, ge=
         raise HTTPException(422, str(e)[:200]) from None
 
 
-def _obs_dict(o: LiveCellObservation, names: dict) -> dict:
-    return {"id": o.id, "device": names.get(o.device_id), "device_id": o.device_id, "observed_at": iso(o.observed_at),
+def _has_reference(db: Session, cache: dict, mcc: str | None, mnc: str | None) -> bool | None:
+    """Whether a reference list (any non-live source) is loaded for this PLMN; None when the PLMN is unknown."""
+    if not mcc:
+        return None
+    if (mcc, mnc) not in cache:
+        cache[(mcc, mnc)] = LC._reference_count(db, mcc, mnc) > 0
+    return cache[(mcc, mnc)]
+
+
+def _obs_dict(o: LiveCellObservation, names: dict, db: Session | None = None, cache: dict | None = None) -> dict:
+    ref = _has_reference(db, cache if cache is not None else {}, o.mcc, o.mnc) if db is not None else None
+    return {"reference_available": ref, "id": o.id, "device": names.get(o.device_id), "device_id": o.device_id, "observed_at": iso(o.observed_at),
             "rat": o.rat, "mcc": o.mcc, "mnc": o.mnc, "lac_tac": o.lac_tac, "cell_identity": o.cell_identity, "pci": o.pci,
             "arfcn": o.arfcn, "registered": o.registered, "rsrp": o.rsrp, "rsrq": o.rsrq, "sinr": o.sinr, "rssi": o.rssi,
             "probe_lat": o.probe_lat, "probe_lon": o.probe_lon, "probe_accuracy_m": o.probe_accuracy_m,
@@ -184,7 +194,8 @@ def observations(device_id: int | None = None, limit: int = Query(200, ge=1, le=
     q = db.query(LiveCellObservation)
     if device_id:
         q = q.filter(LiveCellObservation.device_id == device_id)
-    return [_obs_dict(o, names) for o in q.order_by(LiveCellObservation.observed_at.desc()).limit(limit).all()]
+    cache: dict = {}
+    return [_obs_dict(o, names, db, cache) for o in q.order_by(LiveCellObservation.observed_at.desc()).limit(limit).all()]
 
 
 @router.get("/status")
@@ -206,6 +217,13 @@ def status(db: Session = Depends(get_db), _=Depends(viewer)):
     since = now - timedelta(hours=24)
     obs = db.query(LiveCellObservation).order_by(LiveCellObservation.observed_at.desc()).limit(50).all()
     alerts = db.query(Alert).filter(Alert.detector.like("live:%")).order_by(Alert.id.desc()).limit(25).all()
+    cache: dict = {}
+    plmns = db.query(LiveCellObservation.mcc, LiveCellObservation.mnc).filter(
+        LiveCellObservation.registered.is_(True), LiveCellObservation.mcc.isnot(None),
+        LiveCellObservation.received_at >= since).distinct().all()
+    missing = sorted(f"{m}-{n}" for m, n in plmns if not _has_reference(db, cache, m, n))
+    n_reference = db.query(Cell).join(CellSite, Cell.site_id == CellSite.id)\
+        .join(NetworkSource, CellSite.source_id == NetworkSource.id).filter(NetworkSource.source_type != "live").count()
     return {"now_utc": iso(now), "scope": SCOPE, "devices": [LD.device_dict(d, now) for d in devs],
             "online": sum(1 for d in devs if LD.device_dict(d, now)["online"]),
             "counts": {"observations_24h": db.query(LiveCellObservation).filter(LiveCellObservation.received_at >= since).count(),
@@ -213,10 +231,13 @@ def status(db: Session = Depends(get_db), _=Depends(viewer)):
                        "sweeps_24h": db.query(LiveSpectrumSweep).filter(LiveSpectrumSweep.observed_at >= since).count(),
                        "sweeps_total": db.query(LiveSpectrumSweep).count(),
                        "alerts_24h": db.query(Alert).filter(Alert.detector.like("live:%"), Alert.created_at >= since).count(),
-                       "observed_cells": db.query(LiveCellObservation.cell_identity).filter(
-                           LiveCellObservation.cell_identity.isnot(None)).distinct().count(),
-                       "reference_cells": db.query(Cell).count()},
-            "observations": [_obs_dict(o, names) for o in obs], "latest_sweeps": latest_sweeps,
+                       "observed_cells": db.query(LiveCellObservation.mcc, LiveCellObservation.mnc,
+                                                  LiveCellObservation.cell_identity).filter(
+                           LiveCellObservation.cell_identity.isnot(None), LiveCellObservation.mcc.isnot(None),
+                           LiveCellObservation.cell_identity != 0).distinct().count(),
+                       "reference_cells": n_reference},
+            "plmns_without_reference": missing,
+            "observations": [_obs_dict(o, names, db, cache) for o in obs], "latest_sweeps": latest_sweeps,
             "noise_floor_history": floor_hist, "alerts": [alert_dict(a) for a in alerts],
             "opencellid_configured": bool(OA.get_settings().opencellid_key)}
 
