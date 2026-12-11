@@ -35,6 +35,12 @@ class AuthController extends ApiController
         ]);
         $u = DB::table('app_user')->where('username', $body['username'])->first();
         $now = Time::now();
+        // A fresh install whose setup never finished has no accounts at all: say how to fix it instead of
+        // "Invalid credentials". This reveals only that the installation is empty.
+        if (! $u && ! DB::table('app_user')->exists()) {
+            $this->abort(409, 'No administrator account exists yet. In the backend folder run: '
+                .'python -m app.setup --admin admin (password: at least 12 characters), then sign in.');
+        }
 
         if ($u && $u->locked_until && Time::parse($u->locked_until) > $now) {
             HashChain::audit($body['username'], 'login', 'user', null, 'denied', ['reason' => 'locked']);

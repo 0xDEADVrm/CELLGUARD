@@ -1,6 +1,6 @@
 # CELLGUARD
 
-**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.3.0)
+**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.3.1)
 
 CELLGUARD is a research and education platform that brings together:
 
@@ -74,7 +74,7 @@ Full details are in [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md)
 > ([PDF](docs/CELLGUARD_Startup_Guide.pdf)). It covers Windows, macOS and Linux, Docker, a first tour and
 > troubleshooting. The full project report is [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf).
 > The explainer slides and video are in [docs/presentation/](docs/presentation/), and the whole project as one
-> download is [releases/CELLGUARD_v2.3.0.zip](releases/CELLGUARD_v2.3.0.zip).
+> download is [releases/CELLGUARD_v2.3.1.zip](releases/CELLGUARD_v2.3.1.zip).
 
 Requirements:
 * Python 3.12+ (tested with 3.13);
@@ -123,6 +123,9 @@ There are no built-in accounts. `app.setup` creates the one administrator you na
 the administrator then creates every other user (viewer, analyst, investigator, admin) under **Settings & Admin**.
 Passwords are stored as Argon2id hashes that both PHP and Python verify. The passwords published with earlier
 versions (`CellGuard!Admin2026`, `CellGuard!Demo2026`) are refused by `app.setup`.
+
+Setup is complete only when it prints `CELLGUARD fresh install ready`; until then no account exists, and the sign-in
+page says so. To set a new password for any account (it also unlocks it): `python -m app.setup --reset-password <username>`.
 
 ## Deployment (Docker, PostgreSQL + PostGIS, TLS 1.3)
 

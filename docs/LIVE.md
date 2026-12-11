@@ -23,7 +23,8 @@ uvicorn app.main:app --port 8000
 ```
 
 `app.setup` creates the schema, one administrator and the retention policy. It refuses to run if any user already
-exists, so it can never overwrite an installation, and it refuses the passwords published with earlier versions.
+exists, so it can never overwrite an installation (use `--reset-password <username>` to change a password), and it
+refuses the passwords published with earlier versions.
 
 Step-by-step instructions for phones (permissions, Wi-Fi/HTTPS, GPS) and for importing towers are in
 [PHONE_AND_TOWERS.md](PHONE_AND_TOWERS.md).

@@ -1,4 +1,4 @@
-# CELLGUARD v2.3 — Startup Guide
+# CELLGUARD v2.3.1 — Startup Guide
 
 This guide takes you from a fresh computer to a running CELLGUARD dashboard, step by step. You can set it up in two
 ways:
@@ -89,6 +89,12 @@ python -m app.setup --admin admin # first run only: creates the empty database +
                                   # (asks for a new password, min 12 characters, twice)
 uvicorn app.main:app --port 8000
 ```
+
+> **Check that setup finished.** The password must be **at least 12 characters** (letters, digits and symbols are
+> all fine; the typing is hidden). Setup is done only when it prints
+> `CELLGUARD fresh install ready: administrator 'admin' created`. If you see anything else, no account was created
+> and signing in will fail: run the command again. Forgot the password later? Run
+> `python -m app.setup --reset-password admin`.
 
 **Windows (PowerShell)**
 ```powershell
@@ -291,7 +297,9 @@ accounts and sensors.
 | Login fails with *internal error*; gateway log says `no such table: app_user` | database not created yet | run `python -m app.setup --admin admin` in `backend/` first |
 | Every API call returns 403 *engine reachable only via the CELLGUARD gateway* | gateway token set on the engine but different or missing on the gateway | use the same `CELLGUARD_GATEWAY_TOKEN` for both, or unset it in both |
 | Logged in, but every page says *Invalid or expired token* | engine and gateway use different JWT secrets | locally, leave `CELLGUARD_JWT_SECRET` empty in both (they share `backend/data/keys/jwt_secret`); in Docker it comes from `.env` |
-| `Account temporarily locked` (423) | 5 wrong passwords | wait 15 minutes |
+| Sign-in says *No administrator account exists yet* (or *Invalid credentials* right after setup) | setup did not finish, usually because the password was shorter than 12 characters, so no account was created | in `backend/`, run `python -m app.setup --admin admin` again with a password of at least 12 characters and wait for the *fresh install ready* line; no restart needed |
+| Forgot a password | — | in `backend/`: `python -m app.setup --reset-password <username>` (also unlocks the account) |
+| `Account temporarily locked` (423) | 5 wrong passwords | wait 15 minutes, or reset the password as above |
 | `Too many attempts; slow down` (429) | more than 10 logins per minute from one IP | wait one minute |
 | Evidence upload fails for files over 2 MB | PHP default upload limit | start the gateway with `./serve.sh` (or the Windows command above), which raises it to 50 MB |
 | `argon2 MISSING` / password errors in PHP | PHP built without Argon2 | install an official PHP build (see §2.1) |

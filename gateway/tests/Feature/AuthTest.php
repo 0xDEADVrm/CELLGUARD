@@ -37,6 +37,14 @@ class AuthTest extends TestCase
         $this->assertTrue(HashChain::verifyAudit()['valid']);
     }
 
+    public function test_empty_install_explains_how_to_create_the_admin(): void
+    {
+        DB::table('app_user')->delete();
+        $r = $this->postJson('/api/auth/login', ['username' => 'admin', 'password' => 'whatever-pass-1'])->assertStatus(409);
+        $this->assertStringContainsString('python -m app.setup --admin admin', $r->json('detail'));
+        $this->assertStringContainsString('at least 12 characters', $r->json('detail'));
+    }
+
     public function test_rate_limit(): void
     {
         config(['cellguard.login_rate_limit_per_minute' => 3]);

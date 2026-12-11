@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.3.1 — 2026-12-11
+
+### Fixed
+* **First-time setup could leave an install with no account.** A password shorter than 12 characters was
+  rejected only after it had been typed twice, and setup then exited, so signing in later failed with
+  *Invalid credentials*. Now:
+  * setup checks the password straight away and asks again (3 tries);
+  * it also refuses the formerly published default passwords when they are typed at the prompt;
+  * it prints where to sign in when it finishes.
+* **Sign-in on an install with no accounts** now explains how to create the administrator instead of showing
+  *Invalid credentials* (HTTP 409).
+
+### Added
+* `python -m app.setup --reset-password <username>`: sets a new password for an account, unlocks it and
+  re-enables it. The change is written to the audit log.
+
 ## 2.3.0 — 2026-12-11
 
 ### Added

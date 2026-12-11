@@ -248,11 +248,53 @@ def test_fresh_setup_creates_only_admin(tmp_path, monkeypatch):
     assert "\"live\"" in con.execute("select value from system_setting where key='installation'").fetchone()[0]
     con.close()
     r2 = subprocess.run([sys.executable, "-m", "app.setup"], cwd=root, env=env, capture_output=True, text=True)
-    assert r2.returncode != 0 and "refusing" in r2.stderr
+    assert r2.returncode != 0 and "already set up" in r2.stderr and "--reset-password" in r2.stderr
     env["CELLGUARD_ADMIN_PASSWORD"] = "CellGuard!Admin2026"
     env["CELLGUARD_DATABASE_URL"] = f"sqlite:///{tmp_path}/other.db"
     r3 = subprocess.run([sys.executable, "-m", "app.setup"], cwd=root, env=env, capture_output=True, text=True)
     assert r3.returncode != 0 and "published" in r3.stderr
+
+
+def test_setup_reprompts_short_password_and_resets(tmp_path, monkeypatch):
+    """A short first try is re-prompted instead of silently leaving an install with no account (regression)."""
+    import sqlite3
+    import subprocess
+    import sys
+
+    from app import setup as su
+    answers = iter(["short-pw", "Long-Enough-Pass-01", "Long-Enough-Pass-01"])
+    monkeypatch.setattr(su.getpass, "getpass", lambda prompt="": next(answers))
+    monkeypatch.setattr(su.sys.stdin, "isatty", lambda: True)
+    assert su._password(None) == "Long-Enough-Pass-01"
+    bad = iter(["CellGuard!Admin2026", "x" * 5, "Long-Enough-Pass-01", "different-pass-0001"])
+    monkeypatch.setattr(su.getpass, "getpass", lambda prompt="": next(bad))
+    with pytest.raises(SystemExit, match="nothing was changed"):
+        su._password(None)
+    assert su._problem("CellGuard!Demo2026") and su._problem("a" * 11) and not su._problem("a" * 12)
+
+    root = Path(__file__).resolve().parents[1]
+    env = {**__import__("os").environ, "CELLGUARD_DATABASE_URL": f"sqlite:///{tmp_path}/r.db",
+           "CELLGUARD_ADMIN_PASSWORD": "First-Admin-Pass-01", "CELLGUARD_KEYS_DIR": str(tmp_path / "keys")}
+    run = lambda *a: subprocess.run([sys.executable, "-m", "app.setup", *a], cwd=root, env=env,  # noqa: E731
+                                    capture_output=True, text=True)
+    assert run("--admin", "admin").returncode == 0
+    con = sqlite3.connect(tmp_path / "r.db")
+    old = con.execute("select password_hash from app_user").fetchone()[0]
+    con.execute("update app_user set failed_logins=3, locked_until='2099-01-01 00:00:00', is_active=0")
+    con.commit()
+    env["CELLGUARD_ADMIN_PASSWORD"] = "Second-Admin-Pass-02"
+    r = run("--reset-password", "admin")
+    assert r.returncode == 0, r.stderr
+    h, f, lk, act = con.execute("select password_hash, failed_logins, locked_until, is_active from app_user").fetchone()
+    assert h != old and h.startswith("$argon2id$") and f == 0 and lk is None and act == 1
+    from app.core.security import verify_password
+    assert verify_password("Second-Admin-Pass-02", h)
+    assert con.execute("select count(*) from audit_event where action='password_reset'").fetchone()[0] == 1
+    r = run("--reset-password", "nobody")
+    assert r.returncode != 0 and "no account named 'nobody'" in r.stderr and "admin" in r.stderr
+    env["CELLGUARD_ADMIN_PASSWORD"] = "short"
+    assert "too short" in run("--reset-password", "admin").stderr
+    con.close()
 
 
 def test_builtin_sources_created_on_first_use(client, admin_h):

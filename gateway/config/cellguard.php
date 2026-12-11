@@ -14,7 +14,7 @@
 $keysDir = env('CELLGUARD_KEYS_DIR', dirname(base_path()).'/backend/data/keys');
 
 return [
-    'version' => '2.3.0',
+    'version' => '2.3.1',
     'env' => env('CELLGUARD_ENV', 'dev'),
 
     'engine_url' => rtrim(env('CELLGUARD_ENGINE_URL', 'http://127.0.0.1:8000'), '/'),
