@@ -1,0 +1,272 @@
+# CELLGUARD v2.0 — Startup Guide
+
+This guide takes you from a fresh computer to a running CELLGUARD dashboard, step by step. You can set it up in two
+ways:
+
+| Option | Best for | Time |
+|---|---|---|
+| **A. Local (no Docker)** | development, learning, a laptop demo | ~15 min |
+| **B. Docker** | a shared or server installation with PostgreSQL + PostGIS | ~10 min after Docker is installed |
+
+CELLGUARD runs as three programs. In option A you start each one in its own terminal window:
+
+```
+Browser ──▶ React dashboard (:5173) ──▶ Laravel gateway (:8080) ──▶ Python engine (:8000)
+                                              └────────── same database ──────────┘
+```
+
+> All bundled data are **SIMULATED** (test network 001-01, fictitious towers). Nothing is transmitted or
+> intercepted. Do not use real subscriber data without the authorizations in `docs/LEGAL_AND_ETHICS.md`.
+
+---
+
+## 1. Get the code
+
+```bash
+git clone https://github.com/0xDEADVrm/cellguard.git
+cd cellguard
+```
+
+Alternatively, download `CELLGUARD_v2.0.0.zip` from the repository's **Releases** page and unzip it.
+
+---
+
+## 2. Option A: local installation
+
+### 2.1 Install the prerequisites (once)
+
+| Tool | Version | Check with |
+|---|---|---|
+| Python | 3.12 or newer (tested 3.13) | `python --version` (Windows) / `python3 --version` |
+| PHP | 8.2 or newer (tested 8.3) | `php --version` |
+| Composer | 2.x | `composer --version` |
+| Node.js | 22 (or 20.19+) | `node --version` |
+| Git | any | `git --version` |
+
+**Windows 10/11**
+1. Python: download from python.org. Tick **"Add python.exe to PATH"** during setup.
+2. PHP: download the *VS16 x64 Thread Safe* zip from windows.php.net and unzip it to `C:\php`. Add `C:\php` to
+   PATH. Copy `php.ini-development` to `php.ini`, then remove the leading `;` from these lines:
+   `extension=pdo_sqlite`, `extension=sqlite3`, `extension=mbstring`, `extension=openssl`, `extension=fileinfo`,
+   `extension=curl`.
+3. Composer: run the *Composer-Setup.exe* installer from getcomposer.org.
+4. Node.js: install the LTS version from nodejs.org.
+
+**macOS** (with Homebrew)
+```bash
+brew install python@3.13 php composer node@22
+```
+
+**Ubuntu / Debian**
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip php8.3-cli php8.3-sqlite3 php8.3-mbstring \
+                    php8.3-xml php8.3-curl php8.3-pgsql unzip git
+curl -sS https://getcomposer.org/installer | php && sudo mv composer.phar /usr/local/bin/composer
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
+```
+
+**Check that PHP supports Argon2 password hashing.** CELLGUARD needs it.
+```bash
+php -r "echo defined('PASSWORD_ARGON2ID') ? 'argon2 OK' : 'argon2 MISSING';"
+```
+The official Windows builds, Homebrew and Ubuntu packages all include it.
+
+### 2.2 Terminal 1: Python engine (start this first)
+
+The engine creates the database and the shared secret that the gateway needs.
+
+**Linux / macOS**
+```bash
+cd backend
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m app.seed --reset        # ~25 s: creates the database, demo users and simulated data
+uvicorn app.main:app --port 8000
+```
+
+**Windows (PowerShell)**
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1        # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements-dev.txt
+python -m app.seed --reset
+uvicorn app.main:app --port 8000
+```
+
+Leave it running. You should see `Uvicorn running on http://127.0.0.1:8000`.
+
+### 2.3 Terminal 2: Laravel gateway
+
+**Linux / macOS**
+```bash
+cd gateway
+composer install
+cp .env.example .env
+php artisan key:generate
+./serve.sh                        # → http://127.0.0.1:8080
+```
+
+**Windows (PowerShell)**
+```powershell
+cd gateway
+composer install
+copy .env.example .env
+php artisan key:generate
+cd public
+php -d upload_max_filesize=50M -d post_max_size=55M -S 127.0.0.1:8080 ..\vendor\laravel\framework\src\Illuminate\Foundation\resources\server.php
+```
+
+Check it: open http://127.0.0.1:8080/api/health. It should show `"status":"ok"` and `"engine":{"status":"ok", …}`.
+
+### 2.4 Terminal 3: React dashboard
+
+```bash
+cd frontend
+npm ci
+npm run dev                       # → http://localhost:5173
+```
+
+Open **http://localhost:5173** in your browser.
+
+You can also skip the dev server: run `npm run build` once, and the gateway serves the dashboard itself at
+http://127.0.0.1:8080.
+
+### 2.5 Log in
+
+| User | Password | Can do |
+|---|---|---|
+| `admin` | `CellGuard!Admin2026` | everything, incl. users, audit log, settings |
+| `investigator` | `CellGuard!Demo2026` | + forensic cases, evidence, exports |
+| `analyst` | `CellGuard!Demo2026` | + run scenarios, triage alerts |
+| `viewer` | `CellGuard!Demo2026` | read-only |
+
+These are **demo passwords**. To choose your own, set `CELLGUARD_ADMIN_PASSWORD` and `CELLGUARD_DEMO_PASSWORD`
+before running `python -m app.seed --reset`. Do this before anyone else can reach the system.
+
+### 2.6 (Optional) Allow only the gateway to call the engine
+
+Pick a long random value and set it in **both** terminals before starting them:
+
+```bash
+export CELLGUARD_GATEWAY_TOKEN=put-a-long-random-value-here      # PowerShell: $env:CELLGUARD_GATEWAY_TOKEN="..."
+```
+
+The engine then answers 403 to anything that does not come through the gateway. Docker sets this up
+automatically.
+
+---
+
+## 3. First tour (5 minutes)
+
+1. **Overview:** health of the gateway and engine, alert counts, validation status.
+2. **Cellular Tower Map:** simulated towers. Click a marker for its identifiers and data source.
+3. **Source Localization (reverse signal tracing):**
+   1. Choose *Rogue base station*. Optionally click the map to place the emitter.
+   2. Press **Detect → trace source**. The towers detect the signal, and the map shows the hyperbolas, bearings
+      and the red 95% uncertainty ellipse.
+   3. Press **reveal** (synthetic runs only) to see the true position and the error in metres.
+   4. Press **Accuracy study** to run 30 trials and see the error distribution.
+4. **Digital Forensics:** create a case (logged in as `admin` or `investigator`).
+5. **Alert Center:** the localization run created a detection alert and a localization alert. Open one, set a
+   disposition, and attach it to your case as evidence.
+6. **Digital Forensics** again:
+   1. Open the case and press **Verify** on the evidence: the SHA-256 hash matches and the custody chain is valid.
+   2. Press **Export signed bundle** and check the ZIP with:
+      `python backend/scripts/verify_bundle.py <bundle.zip>`
+7. **Reports:** download the accuracy & evaluation PDF.
+
+---
+
+## 4. Option B: Docker (PostgreSQL + PostGIS + TLS)
+
+Requires Docker Engine 24+ with Compose v2 (Docker Desktop on Windows/macOS).
+
+1. **Create the settings file.**
+   ```bash
+   cp .env.example .env
+   ```
+2. **Replace every `change-me` value in `.env`.** Generate the random values with:
+   ```bash
+   python3 -c "import secrets;print(secrets.token_urlsafe(48))"                        # CELLGUARD_JWT_SECRET
+   python3 -c "import secrets;print(secrets.token_urlsafe(32))"                        # CELLGUARD_GATEWAY_TOKEN
+   python3 -c "import base64,os;print('base64:'+base64.b64encode(os.urandom(32)).decode())"   # GATEWAY_APP_KEY
+   ```
+   Passwords must be at least 12 characters.
+3. **Start the stack.**
+   ```bash
+   docker compose up -d --build                    # db, engine, gateway, edge → http://127.0.0.1:8080
+   docker compose exec engine python -m app.seed   # first run only: demo data + accounts
+   ```
+4. **(Optional) HTTPS with TLS 1.3 only**, on https://localhost:8443:
+   ```bash
+   sh deploy/gen_dev_cert.sh                       # self-signed certificate, for testing only
+   docker compose --profile tls up -d
+   ```
+
+Useful commands:
+
+```bash
+docker compose ps                     # status
+docker compose logs -f gateway engine # logs
+docker compose down                   # stop (data kept in volumes)
+docker compose down -v                # stop AND delete all data
+```
+
+> Docker was not available in the environment where v2.0 was built, so the Compose stack itself was not run
+> there. The same production path (nginx → PHP-FPM → engine on PostgreSQL in prod mode) was tested without Docker.
+> After the first `up`, run the interop check in §5 once.
+
+---
+
+## 5. Check that everything works
+
+```bash
+# Python engine tests (86)
+cd backend && python -m pytest -q
+
+# Scientific accuracy suite (33 checks, ~40 s)
+python -m scripts.validate_accuracy
+
+# Laravel gateway tests (24)
+cd ../gateway && php artisan test
+
+# Live gateway ↔ engine check (15 checks; engine and gateway must be running)
+cd ../backend && python -m scripts.cross_verify --gateway http://127.0.0.1:8080
+```
+
+Expected: `86 passed`, `33/33 checks passed`, `24 passed`, `15/15 interoperability checks passed`.
+
+---
+
+## 6. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `/api/health` shows `"engine": {"reachable": false}` or pages say *scientific engine unavailable* (502) | engine not running, or on another port | start Terminal 1; check that `CELLGUARD_ENGINE_URL` in `gateway/.env` is `http://127.0.0.1:8000` |
+| Login fails with *internal error*; gateway log says `no such table: app_user` | database not created yet | run `python -m app.seed --reset` in `backend/` first |
+| Every API call returns 403 *engine reachable only via the CELLGUARD gateway* | gateway token set on the engine but different or missing on the gateway | use the same `CELLGUARD_GATEWAY_TOKEN` for both, or unset it in both |
+| Logged in, but every page says *Invalid or expired token* | engine and gateway use different JWT secrets | locally, leave `CELLGUARD_JWT_SECRET` empty in both (they share `backend/data/keys/jwt_secret`); in Docker it comes from `.env` |
+| `Account temporarily locked` (423) | 5 wrong passwords | wait 15 minutes, or reseed in development |
+| `Too many attempts; slow down` (429) | more than 10 logins per minute from one IP | wait one minute |
+| Evidence upload fails for files over 2 MB | PHP default upload limit | start the gateway with `./serve.sh` (or the Windows command above), which raises it to 50 MB |
+| `argon2 MISSING` / password errors in PHP | PHP built without Argon2 | install an official PHP build (see §2.1) |
+| `could not find driver` | PHP SQLite/PostgreSQL extension missing | enable `pdo_sqlite` (or `pdo_pgsql`) in `php.ini` |
+| Port already in use | another program on 8000/8080/5173 | stop it, or change the port (also update `CELLGUARD_ENGINE_URL` / `CELLGUARD_API`) |
+| Map shows markers but a grey background | no internet access to OpenStreetMap tiles | normal offline; markers and overlays still work |
+| Want a fresh start | — | stop everything; `python -m app.seed --reset` (refused in prod mode by design) |
+
+---
+
+## 7. Where to go next
+
+| Document | What it covers |
+|---|---|
+| `README.md` | overview and measured accuracy |
+| `docs/CELLGUARD_Project_Report.pdf` | the full 47-page project report |
+| `docs/GATEWAY.md` | how Laravel and Python work together |
+| `docs/MODULES.md` | the science behind every module, including source localization |
+| `docs/SECURITY.md` | hardening checklist before any real deployment |
+| `docs/LEGAL_AND_ETHICS.md` | Indian legal requirements to check with a lawyer |

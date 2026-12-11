@@ -62,6 +62,10 @@ Full details are in [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md)
 
 ## Quick start (local, no Docker)
 
+> **New here?** Follow the step-by-step **[STARTUP_GUIDE.md](STARTUP_GUIDE.md)**
+> ([PDF](docs/CELLGUARD_Startup_Guide.pdf)). It covers Windows, macOS and Linux, Docker, a first tour and
+> troubleshooting. The full project report is [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf).
+
 Requirements:
 * Python 3.12+ (tested with 3.13);
 * PHP 8.2+ with pdo_sqlite (or pdo_pgsql), sodium and Argon2 support (tested with 8.3), plus Composer 2;
@@ -159,6 +163,8 @@ cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against t
 
 | Document | Content |
 |---|---|
+| [STARTUP_GUIDE.md](STARTUP_GUIDE.md) / [PDF](docs/CELLGUARD_Startup_Guide.pdf) | installation and first run, step by step, with troubleshooting |
+| [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf) | everything below in one 47-page PDF |
 | [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | full project report: problem, objectives, scope, background, UI, limitations, future work, references |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | gateway + engine architecture, data flows, technology rationale, folder structure, phases |
 | [docs/GATEWAY.md](docs/GATEWAY.md) | Laravel gateway: responsibilities, route ownership, cross-language compatibility, operations |
