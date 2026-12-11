@@ -2,6 +2,7 @@
 
 | File | What it is |
 |---|---|
+| `CELLGUARD_Problem_Statement.pptx` | 8-slide problem-statement deck (background, six gaps, who is affected, the need, proposed solution) with speaker notes |
 | `CELLGUARD_Explainer.pptx` | 13-slide deck (16:9) with speaker notes on every slide |
 | `CELLGUARD_Explainer.mp4` | 6-minute narrated walkthrough (1080p, burned-in captions) |
 
