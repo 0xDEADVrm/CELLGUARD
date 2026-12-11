@@ -34,7 +34,7 @@ class Settings(BaseSettings):
 
     env: str = "dev"  # dev | test | prod
     app_name: str = "CELLGUARD"
-    version: str = "2.0.0"
+    version: str = "2.1.0"
 
     # Database: SQLite for zero-config local runs, PostgreSQL/PostGIS in docker-compose.
     database_url: str = f"sqlite:///{BASE_DIR / 'data' / 'cellguard.db'}"
@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     # except /api/health must carry X-Gateway-Token (constant-time compared), so the
     # engine is reachable only through the gateway. Leave empty for standalone use.
     gateway_token: str = ""
+    # Live mode (v2.1): OpenCelliD API key for the reference-tower refresh (never logged or returned).
+    opencellid_key: str = ""
+    opencellid_url: str = "https://opencellid.org/cell/getInArea"
     keys_dir: Path = BASE_DIR / "data" / "keys"
 
     synthetic_seed: int = 20261210

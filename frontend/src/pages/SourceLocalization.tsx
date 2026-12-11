@@ -70,7 +70,7 @@ export default function SourceLocalization() {
   return (
     <Page title="Source Localization (Reverse Signal Tracing)"
       subtitle="When towers detect an anomalous transmitter, trace the signal back to its source: detect at each tower monitor, measure TDOA (GCC-PHAT), RSS and bearing, then solve for position with a 95 % uncertainty ellipse.">
-      <Note tone="warn">{presets?.safety ?? "Receive-only analysis of synthetic or authorized measurements."} All bundled scenarios are SIMULATED; nothing is transmitted.</Note>
+      <Note tone="warn">{presets?.safety ?? "Receive-only analysis of synthetic or authorized measurements."} All bundled scenarios are SIMULATED; nothing is transmitted. With ≥3 registered fixed SDR sensors, live power rises are localized automatically (RSS estimate, see Live Monitor and the Alert Center).</Note>
       <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
         <Card title="Scenario">
           <div className="space-y-3">

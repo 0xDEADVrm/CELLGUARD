@@ -7,6 +7,7 @@ import { useAuth } from "../lib/auth";
 interface M { tp: number; fp: number; tn: number; fn: number; precision: number; recall: number; f1: number; fpr: number; fnr: number; accuracy: number }
 interface Ev { event_detection_rate: number; per_class_detection_rate: Record<string, number>; normal_sequences_with_false_alarm: number; latency_s_median: number | null; latency_s_p90: number | null }
 interface Eval {
+  available?: boolean; detail?: string;
   model_id: number; algorithm: string; trained_at: string; seed: number; features: string[]; target_fpr_validation: number; selected_detector: string; selection_basis: string;
   dataset: { train: { windows: number; sequences: number }; validation: { windows: number; anomalous_windows: number }; test: { windows: number; anomalous_windows: number; sequences: number }; anomaly_kinds: string[] };
   results: Record<string, { window?: M; ci95?: Record<string, number[]>; event?: Ev; window_raw?: M; threshold?: number; inference_ms_per_window?: number; combined_rules_or_ml?: { window: M; ci95: Record<string, number[]>; event: Ev } }>;
@@ -27,7 +28,8 @@ export default function AnomalyDetection() {
       actions={can("analyst") && <><button className="btn-ghost" disabled={train.busy} onClick={() => train.run(true)}>Quick retrain</button><button className="btn" disabled={train.busy} onClick={() => train.run(false)}>{train.busy ? "Training + evaluating…" : "Full retrain + evaluate"}</button></>}>
       <ErrorBox error={error || train.error} />
       <Note tone="warn">An anomaly score ranks how unusual an observation is. It is not a probability of attack. Every alert starts as an UNCLASSIFIED OBSERVATION until an analyst records a disposition.</Note>
-      {!ev ? <Loading /> : (
+      {ev && ev.available === false && <Note>{ev.detail} {can("analyst") ? "Use “Full retrain + evaluate” above: models are trained on the documented synthetic benchmark (normal data only) and evaluated on a held-out test set; the results are labelled as such." : "An analyst can train the models."}</Note>}
+      {!ev ? <Loading /> : ev.available === false ? null : (
         <>
           <Card title="Held-out evaluation (synthetic benchmark)" right={<span className="text-xs text-slate-500">seed {ev.seed} · trained {fmt.utc(ev.trained_at)} · active: rules + {ev.algorithm}</span>}>
             <div className="overflow-x-auto">

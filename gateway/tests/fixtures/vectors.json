@@ -171,6 +171,6 @@
   },
   "argon2id": {
     "password": "Vector-Password-42",
-    "hash": "$argon2id$v=19$m=65536,t=4,p=1$BUeuPrMqqMqbQFlRB0dPLw$KB94AphmKGBoLbMc02tURTqhyaFK49hndQKeXlEeRc4"
+    "hash": "$argon2id$v=19$m=65536,t=4,p=1$Q+yN9G61Egdl6Fpy6nKiaQ$ls9RfEZ3gqj42zZRhwwTZu8j04m2BdngeCuVsLv6mJo"
   }
 }

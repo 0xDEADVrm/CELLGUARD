@@ -114,3 +114,14 @@ compiled from the SQLAlchemy metadata, so the PHP tests run on exactly the engin
 * Login rate-limit counters use the file cache. Behind several gateway instances, use Redis (`CACHE_STORE=redis`).
 * Old scrypt hashes cannot be verified in PHP. The gateway forwards such logins once to the engine, which upgrades
   the hash to Argon2id.
+
+## v2.1 additions
+
+| Concern | Where |
+|---|---|
+| User-activity log | `app/Http/Middleware/RecordActivity.php` (appended to the `api` group) writes `activity_event` through `app/Support/ActivityLog.php`: hash chain with lock key `0x43474143`, the same canonical JSON as the audit log, and `backend/app/core/activity.py` as the Python verifier. Polls (`X-CG-Poll: 1`), `/api/health` and device ingestion are skipped. |
+| Admin review | `app/Http/Controllers/Api/ActivityController.php` provides `admin/activity`, `…/summary`, `…/verify` and `…/export.csv` (admin only), plus the page-view beacon `activity/view`. |
+| Sign-out | `POST auth/logout` stores `user_presence.last_logout_utc`. `AuthenticateJwt` then rejects tokens whose `iat_ms` (or `iat`) is not later than it. |
+| Device ingestion | `POST live/ingest/{cells,sweeps}` sits outside the JWT group and is forwarded with `X-Device-Token`. The engine authenticates the device by SHA-256 lookup. |
+
+See [LIVE.md](LIVE.md).

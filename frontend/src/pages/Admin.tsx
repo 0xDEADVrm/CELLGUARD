@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Card, ErrorBox, JsonView, KV, Note, Page, Pill } from "../components/ui";
 import { api, fmt } from "../lib/api";
 import { useAction, useApi } from "../lib/hooks";
@@ -37,6 +38,9 @@ export default function Admin() {
         </Card>
         {isAdmin && (
           <>
+            <Card title="User activity monitoring" className="xl:col-span-2" right={<Link className="btn" to="/activity">Open User Activity →</Link>}>
+              <p className="text-sm text-slate-300">Every signed-in user's pages opened, data viewed, analyses run, files downloaded and uploaded, changes and sign-ins are recorded in a hash-chained activity log. Review them per user, filter, verify the chain and export CSV on the User Activity page.</p>
+            </Card>
             <Card title="Users & roles">
               <table className="tbl"><thead><tr><th>User</th><th>Role</th><th>Active</th><th>Created</th></tr></thead>
                 <tbody>{users?.map((u) => <tr key={u.id}><td>{u.username}</td><td><select className="input" value={u.role} onChange={(e) => patch.run(u.id, { role: e.target.value })}>{["viewer", "analyst", "investigator", "admin"].map((r) => <option key={r}>{r}</option>)}</select></td>
@@ -45,7 +49,7 @@ export default function Admin() {
                 <input className="input w-36" name="username" placeholder="username" required /><input className="input w-44" type="password" name="password" placeholder="password (≥12 chars)" minLength={12} required />
                 <select className="input w-36" name="role">{["viewer", "analyst", "investigator", "admin"].map((r) => <option key={r}>{r}</option>)}</select><button className="btn">Add user</button></form>
               <ErrorBox error={add.error || patch.error} />
-              <p className="mt-2 text-xs text-slate-500">Roles: viewer (read) &lt; analyst (run analyses, lab, dispositions) &lt; investigator (cases, evidence, exports) &lt; admin. Passwords are hashed with scrypt. Accounts lock for 15 min after 5 failed logins.</p>
+              <p className="mt-2 text-xs text-slate-500">Roles: viewer (read) &lt; analyst (run analyses, lab, dispositions) &lt; investigator (cases, evidence, exports) &lt; admin. Passwords are hashed with Argon2id. Accounts lock for 15 min after 5 failed logins.</p>
             </Card>
             <Card title="Retention policy & system">
               <KV rows={Object.entries(sys ?? {}).map(([k, v]) => [k, String(v)])} />

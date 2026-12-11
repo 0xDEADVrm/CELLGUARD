@@ -1,6 +1,6 @@
 # CELLGUARD
 
-**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.0.0)
+**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.1.0)
 
 CELLGUARD is a research and education platform that brings together:
 
@@ -12,6 +12,8 @@ CELLGUARD is a research and education platform that brings together:
 * MITM detection;
 * ML anomaly detection;
 * **source localization (reverse signal tracing)** of an anomalous transmitter from three or more towers *(new in v2)*;
+* **live, real-time monitoring** from your own receive-only sensors (phone cell info, RTL-SDR sweeps, OpenCelliD) *(new in v2.1)*;
+* **user-activity monitoring**: the admin sees what every user opened, analysed, downloaded, uploaded and changed *(new in v2.1)*;
 * an attack/defense lab;
 * digital-forensics evidence management;
 * an alert and reporting center.
@@ -24,9 +26,13 @@ CELLGUARD is a research and education platform that brings together:
 * the alert workflow;
 * forensic cases, evidence and chain of custody.
 
-It forwards scientific work to the private **Python engine** (FastAPI + NumPy/SciPy/scikit-learn). The engine keeps the validated accuracy. The React dashboard has 16 sections and talks only to the gateway.
+It forwards scientific work to the private **Python engine** (FastAPI + NumPy/SciPy/scikit-learn). The engine keeps the validated accuracy. The React dashboard has 18 sections and talks only to the gateway.
 
-> **Safety by construction.** All bundled data are SIMULATED (3GPP test network 001-01, fictitious sites). CELLGUARD
+> **Two ways to install.** `python -m app.setup` gives a **fresh live installation**: only your administrator, no demo
+> data, with real-time data from sensors you register (see [docs/LIVE.md](docs/LIVE.md)). `python -m app.seed --reset`
+> gives the **demo installation** with the simulated digital twin. The header always shows which one you are using.
+>
+> **Safety by construction.** All bundled demo data are SIMULATED (3GPP test network 001-01, fictitious sites). CELLGUARD
 > cannot transmit, jam, spoof, run a rogue base station, intercept traffic or handle real subscriber identifiers.
 >
 > Source localization estimates where a **transmitter** (a rogue base station, jammer or unauthorized emitter) is,
@@ -76,7 +82,9 @@ Requirements:
 cd backend
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-python -m app.seed --reset                            # ~25 s: users, digital twin, 72 h data, models, demo case
+python -m app.seed --reset                            # DEMO: ~25 s: users, digital twin, 72 h data, models, demo case
+#   or, for a fresh LIVE installation without any demo data:
+#   python -m app.setup --admin admin                 # prompts for the admin password; see docs/LIVE.md
 uvicorn app.main:app --port 8000
 
 # 2. Laravel gateway (second terminal)
@@ -95,7 +103,19 @@ npm run dev                                           # http://localhost:5173 (p
 To make the engine accept calls only from the gateway, set the same random `CELLGUARD_GATEWAY_TOKEN` in both
 processes' environments. Docker does this for you.
 
-### Demo accounts (development only; change before any shared use)
+### Live mode in five steps
+
+1. `python -m app.setup --admin admin` (fresh database: one administrator, nothing else).
+2. Sign in, create your users (**Settings & Admin**).
+3. **Live Monitor → Register sensor**: copy the one-time device token.
+4. On the device: `python tools/agent/cellguard_agent.py --server https://… phone` (Android/Termux) or
+   `… rtl-power -f 925M:960M:10k` (RTL-SDR). Data appear within seconds; rules raise observations in the Alert Center.
+5. Optional: set `CELLGUARD_OPENCELLID_KEY` and fetch reference towers for your area (enables the unknown-cell rule).
+
+The administrator reviews every user's pages, views, analyses, downloads (with SHA-256), uploads, changes and
+sign-ins under **User Activity**.
+
+### Demo accounts (demo installation only; change before any shared use)
 
 | User | Password | Role |
 |---|---|---|
@@ -126,38 +146,41 @@ explorer is disabled. Read [docs/SECURITY.md](docs/SECURITY.md) before any real 
 
 ```bash
 cd backend
-python -m pytest -q                                   # 86 tests (engine)
+python -m pytest -q                                   # 93 tests (engine)
 CELLGUARD_TEST_DATABASE_URL=postgresql+psycopg://user@host/cellguard_test python -m pytest -q
 python -m scripts.validate_accuracy --out ../docs/ACCURACY_RESULTS.json      # 33 scientific checks
-python -m scripts.cross_verify --gateway http://127.0.0.1:8080              # live gateway↔engine interop (15 checks)
+python -m scripts.cross_verify --gateway http://127.0.0.1:8080              # demo install: gateway↔engine interop (18 checks)
+python -m scripts.live_check --admin-password '…'     # fresh live install: users, admin review, sensors (22 checks)
 python -m scripts.export_gateway_fixtures             # regenerate the gateway's schema + cross-language vectors
 python -m scripts.gen_docs                            # regenerate docs/API.md and docs/DATABASE.md from code
 python scripts/verify_bundle.py case_bundle.zip       # independent check of an exported forensic bundle
 
-cd ../gateway && php artisan test                     # 24 tests (gateway), incl. Python-generated vectors
+cd ../gateway && php artisan test                     # 30 tests (gateway), incl. Python-generated vectors
 cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against the gateway on :8080 with a built SPA
 ```
 
-## The 16 dashboard sections
+## The 18 dashboard sections
 
 | # | Section | What it does |
 |---|---|---|
-| 1 | Overview | health of gateway and engine, freshness, alert breakdown, validation and model status |
-| 2 | Cellular Tower Map | Leaflet map of sites; RAT, band and status filters; precision circles for estimated sites |
-| 3 | Cell Information | MCC/MNC, TAC/LAC, ECI→eNB+cell, NCI, PCI, EARFCN→frequency, provenance, neighbours |
-| 4 | Signal Analytics | RSRP/RSRQ/SINR/RSSI time series with uncertainty, gaps for missing data, hour-of-day baseline |
-| 5 | Frequency Monitor | Welch PSD, STFT spectrogram, noise floor, emissions, occupancy, baseline deviation; synthetic or uploaded IQ |
-| 6 | RF Simulator | link budget, 6 path-loss models with validity checks, interferers/SINR, multipath/fading, coverage |
-| 7 | Polarization Analysis | Jones-vector PLF vs angle, circular/elliptical, XPD effects |
-| 8 | Encryption Center | AES-256-GCM / ChaCha20-Poly1305, X25519 + HKDF + Ed25519 handshake (with MITM), replay window, signatures |
-| 9 | MITM & Security Monitor | real TLS 1.3 loopback lab with defective certificates; DNS/ARP/route/auth detectors |
-| 10 | AI Anomaly Detection | rules + IF/LOF/OCSVM/robust-z; held-out evaluation, CIs, confusion matrix, live stream demo |
-| 11 | **Source Localization** | towers detect the anomalous emitter → GCC-PHAT TDOA + RSS + bearing → maximum-likelihood position, 95% ellipse, ambiguity warnings, accuracy study; alerts linked to forensics |
-| 12 | Attack & Defense Lab | 12 isolated scenarios with expected-vs-observed detection timelines |
-| 13 | Digital Forensics | cases, SHA-256 write-once evidence, custody chain, notes, PDF report, Ed25519-signed bundle |
-| 14 | Alert Center | filter, triage, disposition (audited), attach to case |
-| 15 | Reports | alerts PDF/CSV, accuracy & evaluation PDF, validation runs |
-| 16 | Settings & Administration | users and roles, audit log with chain verification, settings, system info |
+| 1 | Overview | live/demo mode, health of gateway and engine, sensors, freshness, alert breakdown, validation and model status |
+| 2 | **Live Monitor** | registered sensors (online status, one-time tokens), live cell reports, latest sweeps, noise-floor history, live alerts, OpenCelliD fetch |
+| 3 | Cellular Tower Map | Leaflet map of sites; RAT, band and status filters; precision circles for estimated sites |
+| 4 | Cell Information | MCC/MNC, TAC/LAC, ECI→eNB+cell, NCI, PCI, EARFCN→frequency, provenance, neighbours |
+| 5 | Signal Analytics | RSRP/RSRQ/SINR/RSSI time series with uncertainty, gaps for missing data, hour-of-day baseline |
+| 6 | Frequency Monitor | Welch PSD, STFT spectrogram, noise floor, emissions, occupancy, baseline deviation; synthetic or uploaded IQ |
+| 7 | RF Simulator | link budget, 6 path-loss models with validity checks, interferers/SINR, multipath/fading, coverage |
+| 8 | Polarization Analysis | Jones-vector PLF vs angle, circular/elliptical, XPD effects |
+| 9 | Encryption Center | AES-256-GCM / ChaCha20-Poly1305, X25519 + HKDF + Ed25519 handshake (with MITM), replay window, signatures |
+| 10 | MITM & Security Monitor | real TLS 1.3 loopback lab with defective certificates; DNS/ARP/route/auth detectors |
+| 11 | AI Anomaly Detection | rules + IF/LOF/OCSVM/robust-z; held-out evaluation, CIs, confusion matrix, live stream demo |
+| 12 | **Source Localization** | towers detect the anomalous emitter → GCC-PHAT TDOA + RSS + bearing → maximum-likelihood position, 95% ellipse, ambiguity warnings, accuracy study; alerts linked to forensics |
+| 13 | Attack & Defense Lab | 12 isolated scenarios with expected-vs-observed detection timelines |
+| 14 | Digital Forensics | cases, SHA-256 write-once evidence, custody chain, notes, PDF report, Ed25519-signed bundle |
+| 15 | Alert Center | filter, triage, disposition (audited), attach to case |
+| 16 | Reports | alerts PDF/CSV, accuracy & evaluation PDF, validation runs |
+| 17 | Settings & Administration | users and roles, audit log with chain verification, settings, system info |
+| 18 | **User Activity** (admin) | every user's pages, data views, analyses, downloads with SHA-256, uploads, changes, sign-ins and denials; presence, filters, chain verification, CSV export |
 
 ## Documentation
 
@@ -167,6 +190,7 @@ cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against t
 | [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf) | everything below in one 47-page PDF |
 | [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | full project report: problem, objectives, scope, background, UI, limitations, future work, references |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | gateway + engine architecture, data flows, technology rationale, folder structure, phases |
+| [docs/LIVE.md](docs/LIVE.md) | fresh live installation, sensors and agent, live detection rules, user-activity monitoring |
 | [docs/GATEWAY.md](docs/GATEWAY.md) | Laravel gateway: responsibilities, route ownership, cross-language compatibility, operations |
 | [docs/MODULES.md](docs/MODULES.md) | per-module science, algorithms, assumptions, validation, limitations (incl. source localization) |
 | [docs/API.md](docs/API.md) | REST reference with minimum role per endpoint (generated from code) |
@@ -174,7 +198,7 @@ cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against t
 | [docs/SECURITY.md](docs/SECURITY.md) | threat model, controls, RBAC, hardening checklist |
 | [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md) | methodology and all measured results |
 | [docs/LEGAL_AND_ETHICS.md](docs/LEGAL_AND_ETHICS.md) | Indian legal framework and items needing professional review |
-| [CHANGELOG.md](CHANGELOG.md) | what changed in v2.0 |
+| [CHANGELOG.md](CHANGELOG.md) | what changed in v2.0 and v2.1 |
 
 ## Licence & data
 

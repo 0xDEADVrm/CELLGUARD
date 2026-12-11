@@ -1,4 +1,4 @@
-# CELLGUARD v2.0 — Startup Guide
+# CELLGUARD v2.1 — Startup Guide
 
 This guide takes you from a fresh computer to a running CELLGUARD dashboard, step by step. You can set it up in two
 ways:
@@ -15,8 +15,10 @@ Browser ──▶ React dashboard (:5173) ──▶ Laravel gateway (:8080) ─�
                                               └────────── same database ──────────┘
 ```
 
-> All bundled data are **SIMULATED** (test network 001-01, fictitious towers). Nothing is transmitted or
-> intercepted. Do not use real subscriber data without the authorizations in `docs/LEGAL_AND_ETHICS.md`.
+> **Demo or live?** Step 2.2 shows the **demo** setup (`python -m app.seed --reset`: simulated towers, demo
+> accounts). For a **fresh live installation** with no demo data, follow section 2.7 instead. All bundled demo data
+> are **SIMULATED** (test network 001-01, fictitious towers). Nothing is ever transmitted or intercepted. Do not use
+> real subscriber data without the authorizations in `docs/LEGAL_AND_ETHICS.md`.
 
 ---
 
@@ -158,11 +160,42 @@ export CELLGUARD_GATEWAY_TOKEN=put-a-long-random-value-here      # PowerShell: $
 The engine then answers 403 to anything that does not come through the gateway. Docker sets this up
 automatically.
 
+### 2.7 Fresh live installation (no demo data)
+
+Instead of `python -m app.seed --reset` in step 2.2, run:
+
+```bash
+cd backend
+python -m app.setup --admin admin        # asks for a new admin password (min 12 characters), twice
+uvicorn app.main:app --port 8000
+```
+
+The database then holds only your administrator. Start the gateway and dashboard as usual, sign in, and:
+
+1. **Settings & Admin → Users & roles:** create the accounts for your team (viewer, analyst, investigator,
+   admin).
+2. **Live Monitor → Register sensor:** give it a name, kind (`phone` or `sdr`) and authorization reference
+   (an SDR also needs its surveyed latitude and longitude). Copy the **device token**: it is shown only once.
+3. **On the sensor:** copy `tools/agent/cellguard_agent.py` there and run it:
+   * **Android phone:** install Termux and the Termux:API app, then run `pkg install python termux-api`, then
+     `export CELLGUARD_DEVICE_TOKEN=cgd_…` and
+     `python cellguard_agent.py --server https://your-server phone --interval 15`.
+   * **PC with an RTL-SDR:** install `rtl-sdr`, then run
+     `python cellguard_agent.py --server https://your-server rtl-power -f 925M:960M:10k -i 10 -g 30`.
+
+   Within seconds the sensor shows as online in **Live Monitor**.
+4. **Optional:** put your OpenCelliD key in `CELLGUARD_OPENCELLID_KEY` (engine environment), restart the engine,
+   and use **Live Monitor → Fetch area** to load reference towers. The unknown-cell rule needs them.
+5. **User Activity (admin):** see what each user opened, analysed and downloaded.
+
+Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md).
+
 ---
 
 ## 3. First tour (5 minutes)
 
-1. **Overview:** health of the gateway and engine, alert counts, validation status.
+1. **Overview:** demo/live mode, health of the gateway and engine, alert counts, validation status.
+   *(The tour below uses the demo installation. On a live install, start with Live Monitor and User Activity.)*
 2. **Cellular Tower Map:** simulated towers. Click a marker for its identifiers and data source.
 3. **Source Localization (reverse signal tracing):**
    1. Choose *Rogue base station*. Optionally click the map to place the emitter.
@@ -178,6 +211,8 @@ automatically.
    2. Press **Export signed bundle** and check the ZIP with:
       `python backend/scripts/verify_bundle.py <bundle.zip>`
 7. **Reports:** download the accuracy & evaluation PDF.
+8. **User Activity** (admin): your own steps above appear here with the time and the SHA-256 of each download. Sign
+   in as `analyst` in another browser and watch the analyst's dot turn green and their history grow.
 
 ---
 
@@ -225,20 +260,25 @@ docker compose down -v                # stop AND delete all data
 ## 5. Check that everything works
 
 ```bash
-# Python engine tests (86)
+# Python engine tests (93)
 cd backend && python -m pytest -q
 
 # Scientific accuracy suite (33 checks, ~40 s)
 python -m scripts.validate_accuracy
 
-# Laravel gateway tests (24)
+# Laravel gateway tests (30)
 cd ../gateway && php artisan test
 
-# Live gateway ↔ engine check (15 checks; engine and gateway must be running)
+# Live gateway ↔ engine check on the DEMO install (18 checks; engine and gateway must be running)
 cd ../backend && python -m scripts.cross_verify --gateway http://127.0.0.1:8080
+
+# Check of a FRESH LIVE install (22 checks; creates three test users and five test sensors!)
+python -m scripts.live_check --admin-password 'your-admin-password'
 ```
 
-Expected: `86 passed`, `33/33 checks passed`, `24 passed`, `15/15 interoperability checks passed`.
+Expected: `93 passed`, `33/33 checks passed`, `30 passed`, `18/18 interoperability checks passed`,
+`22/22 live-installation checks passed`. Run `live_check` only on a throw-away live install, because it adds test
+accounts and sensors.
 
 ---
 

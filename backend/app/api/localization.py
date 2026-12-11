@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from types import SimpleNamespace
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,7 +16,9 @@ from app.core.timeutil import iso
 from app.localization import scenario as SC
 from app.localization import solver as S
 from app.localization.geo import LocalFrame
-from app.models import CellSite, LocalizationRun
+from app.core.config import get_settings
+from app.ingestion import synthetic as SY
+from app.models import CellSite, LiveDevice, LocalizationRun
 from app.rf.fading import PROFILES
 from app.rf.link import haversine_m
 from app.services.alerts import create_alert
@@ -27,12 +30,28 @@ SAFETY = ("Receive-only analysis. The estimate locates a TRANSMITTER (rogue base
           "Hand over to the network operator / WPC monitoring / law enforcement for on-site verification.")
 
 
-def _sensors(db: Session) -> list[CellSite]:
-    return db.query(CellSite).filter(CellSite.data_status == "SIMULATED").order_by(CellSite.id).all()
+def _sensors(db: Session) -> list:
+    """Receiver positions for SIMULATED scenarios, in order of preference:
+    1. digital-twin tower sites (demo installs),
+    2. the surveyed positions of registered live SDR sensors (plan a real deployment; the signals stay simulated),
+    3. the digital-twin layout generated in memory (fresh live installs with < 3 SDR sensors).
+    Position ids are site ids (1.), -device id (2.) or -1000-index (3.)."""
+    sites = db.query(CellSite).filter(CellSite.data_status == "SIMULATED").order_by(CellSite.id).all()
+    if len(sites) >= 3:
+        return [SimpleNamespace(id=x.id, site_label=x.site_label, latitude=x.latitude, longitude=x.longitude,
+                                height_m=x.height_m, origin="digital-twin site") for x in sites]
+    devs = db.query(LiveDevice).filter(LiveDevice.kind == "sdr", LiveDevice.is_active.is_(True),
+                                       LiveDevice.latitude.isnot(None)).order_by(LiveDevice.id).all()
+    if len(devs) >= 3:
+        return [SimpleNamespace(id=-d.id, site_label=f"SDR {d.name}", latitude=d.latitude, longitude=d.longitude,
+                                height_m=10.0, origin="live SDR sensor position") for d in devs]
+    return [SimpleNamespace(id=-1000 - i, site_label=x.label, latitude=x.lat, longitude=x.lon, height_m=x.height_m,
+                            origin="virtual digital-twin layout") for i, x in enumerate(SY.build_network(get_settings().synthetic_seed))]
 
 
-def _sdict(s: CellSite) -> dict:
-    return {"id": s.id, "label": s.site_label, "lat": s.latitude, "lon": s.longitude, "height_m": s.height_m}
+def _sdict(s) -> dict:
+    return {"id": s.id, "label": s.site_label, "lat": s.latitude, "lon": s.longitude, "height_m": s.height_m,
+            "origin": s.origin}
 
 
 @router.get("/presets")
@@ -145,7 +164,7 @@ def _alerts(db, run: LocalizationRun, res: dict, kind: str) -> list[int]:
 def scenario(body: ScenarioIn, db: Session = Depends(get_db), user=Depends(analyst)):
     sites = _sensors(db)
     if len(sites) < 3:
-        raise HTTPException(409, "need at least three synthetic tower sites (run the seed)")
+        raise HTTPException(409, "need at least three receiver positions")
     preset = {k: v for k, v in SC.EMITTER_PRESETS[body.kind].items() if k != "label"}
     if body.tx_power_dbm is not None:
         preset["tx_power_dbm"] = body.tx_power_dbm

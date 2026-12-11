@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { pageView } from "./lib/api";
+import { useApi } from "./lib/hooks";
 import { useAuth } from "./lib/auth";
 import Overview from "./pages/Overview";
 import TowerMap from "./pages/TowerMap";
@@ -17,20 +19,22 @@ import AlertCenter from "./pages/AlertCenter";
 import Reports from "./pages/Reports";
 import Admin from "./pages/Admin";
 import SourceLocalization from "./pages/SourceLocalization";
+import LiveMonitor from "./pages/LiveMonitor";
+import UserActivity from "./pages/UserActivity";
 
-const NAV: [string, string, string][] = [
-  ["/", "Overview", "◉"], ["/map", "Cellular Tower Map", "⌖"], ["/cell", "Cell Information", "ⓘ"],
+const NAV: [string, string, string, boolean?][] = [
+  ["/", "Overview", "◉"], ["/live", "Live Monitor", "⦿"], ["/map", "Cellular Tower Map", "⌖"], ["/cell", "Cell Information", "ⓘ"],
   ["/signal", "Signal Analytics", "∿"], ["/spectrum", "Frequency Monitor", "▤"], ["/rf", "RF Simulator", "≋"],
   ["/polarization", "Polarization Analysis", "⟲"], ["/crypto", "Encryption Center", "🔒"],
   ["/security", "MITM & Security Monitor", "⛨"], ["/anomaly", "AI Anomaly Detection", "✦"],
   ["/localization", "Source Localization", "◎"],
   ["/lab", "Attack & Defense Lab", "⚔"], ["/forensics", "Digital Forensics", "🗂"], ["/alerts", "Alert Center", "⚑"],
-  ["/reports", "Reports", "⎙"], ["/admin", "Settings & Admin", "⚙"],
+  ["/reports", "Reports", "⎙"], ["/admin", "Settings & Admin", "⚙"], ["/activity", "User Activity", "☰", true],
 ];
 
 function Login() {
   const { login } = useAuth();
-  const [u, setU] = useState("analyst");
+  const [u, setU] = useState("");
   const [p, setP] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,14 +58,32 @@ function Login() {
         <label className="block"><span className="label">Password</span><input className="input" type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" /></label>
         {err && <div className="text-sm text-rose-300">{err}</div>}
         <button className="btn w-full justify-center" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        <p className="text-[11px] leading-relaxed text-slate-500">Authorized research, education and defensive use only. All activity is audit-logged. Bundled data is synthetic (test PLMN 001-01).</p>
+        <p className="text-[11px] leading-relaxed text-slate-500">Authorized research, education and defensive use only. Your activity in CELLGUARD (pages opened, analyses, downloads, changes, sign-ins) is recorded and reviewable by administrators.</p>
       </form>
     </div>
   );
 }
 
+function PageBeacon() {
+  const loc = useLocation();
+  useEffect(() => { pageView(loc.pathname); }, [loc.pathname]);
+  return null;
+}
+
+function DataBanner() {
+  const { data } = useApi<{ installation?: { mode: string; demo_data: boolean }; environments: string[] }>("/api/overview");
+  if (!data) return <span />;
+  const demo = data.installation?.demo_data;
+  return (
+    <div className="hidden text-xs text-slate-500 md:block">
+      {demo ? <span className="mr-2 rounded bg-fuchsia-950 px-1.5 py-0.5 text-fuchsia-200">DEMO DATA</span> : <span className="mr-2 rounded bg-emerald-950 px-1.5 py-0.5 text-emerald-200">LIVE INSTALL</span>}
+      {data.environments.join(" · ")}
+    </div>
+  );
+}
+
 export default function App() {
-  const { user, ready, logout } = useAuth();
+  const { user, ready, logout, can } = useAuth();
   const [open, setOpen] = useState(false);
   if (!ready) return null;
   if (!user) return <Login />;
@@ -70,10 +92,10 @@ export default function App() {
       <aside className={`${open ? "block" : "hidden"} fixed inset-y-0 z-[1000] w-64 shrink-0 overflow-y-auto border-r border-slate-800 bg-slate-950 md:static md:block`}>
         <div className="flex items-center gap-2 px-4 py-4">
           <img src="/shield.svg" className="h-7 w-7" alt="" />
-          <div><div className="font-bold tracking-wider text-slate-50">CELLGUARD</div><div className="text-[10px] text-slate-500">v2.0 · research platform</div></div>
+          <div><div className="font-bold tracking-wider text-slate-50">CELLGUARD</div><div className="text-[10px] text-slate-500">v2.1 · research platform</div></div>
         </div>
         <nav className="space-y-0.5 px-2 pb-4">
-          {NAV.map(([to, label, icon], i) => (
+          {NAV.filter(([, , , adminOnly]) => !adminOnly || can("admin")).map(([to, label, icon], i) => (
             <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)}
               className={({ isActive }) => `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm ${isActive ? "bg-sky-900/50 text-sky-200" : "text-slate-300 hover:bg-slate-900"}`}>
               <span className="w-5 text-center text-xs text-slate-500">{i + 1}</span><span className="w-4 text-center">{icon}</span>{label}
@@ -84,13 +106,14 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-slate-800 bg-slate-950/80 px-4 py-2">
           <button className="btn-ghost md:hidden" onClick={() => setOpen(!open)}>☰</button>
-          <div className="hidden text-xs text-slate-500 md:block">Data environments: <span className="text-fuchsia-300">SIMULATED digital twin</span> · <span className="text-sky-300">isolated security lab</span> · authorized metadata imports</div>
+          <DataBanner />
           <div className="flex items-center gap-3 text-sm">
             <span className="text-slate-400">{user.username} <span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-300">{user.role}</span></span>
             <button className="btn-ghost" onClick={logout}>Sign out</button>
           </div>
         </header>
         <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
+          <PageBeacon />
           <Routes>
             <Route path="/" element={<Overview />} />
             <Route path="/map" element={<TowerMap />} />
@@ -109,6 +132,8 @@ export default function App() {
             <Route path="/alerts" element={<AlertCenter />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/live" element={<LiveMonitor />} />
+            <Route path="/activity" element={<UserActivity />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>

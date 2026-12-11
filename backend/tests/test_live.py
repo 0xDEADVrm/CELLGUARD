@@ -1,0 +1,255 @@
+"""Live mode: device registry/auth, cell-info ingestion + indicator rules, rtl_power sweeps, rise
+detection, multi-sensor RSS localization, OpenCelliD API mapping, fresh setup, sensor agent formats."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import math
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from app.core.db import SessionLocal
+from app.live import opencellid_api as OA
+from app.live import sweeps as LS
+from app.localization.geo import LocalFrame
+from app.models import Alert, Cell, Measurement
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _agent():
+    spec = importlib.util.spec_from_file_location("cellguard_agent", ROOT / "tools" / "agent" / "cellguard_agent.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _now(dt_s=0):
+    return (datetime.now(UTC) + timedelta(seconds=dt_s)).isoformat().replace("+00:00", "Z")
+
+
+def _register(client, admin_h, name, kind, **kw):
+    r = client.post("/api/live/devices", headers=admin_h, json={"name": name, "kind": kind,
+                                                                 "authorization_ref": "AUTH-TEST-1", **kw})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_device_registry_and_token_auth(client, admin_h, viewer_h):
+    assert client.post("/api/live/devices", headers=viewer_h, json={"name": "x", "kind": "phone",
+                                                                    "authorization_ref": "A1"}).status_code == 403
+    d = _register(client, admin_h, "phone-auth", "phone")
+    tok = d["token"]
+    assert tok.startswith("cgd_") and len(tok) > 40
+    listed = client.get("/api/live/devices", headers=viewer_h).json()
+    assert all("token" not in x for x in listed) and any(x["name"] == "phone-auth" for x in listed)
+    # SDR must have a surveyed position
+    assert client.post("/api/live/devices", headers=admin_h, json={"name": "sdr-nopos", "kind": "sdr",
+                                                                   "authorization_ref": "A1"}).status_code == 422
+    body = {"observations": []}
+    assert client.post("/api/live/ingest/cells", json=body).status_code == 401
+    assert client.post("/api/live/ingest/cells", json=body, headers={"X-Device-Token": "cgd_wrong"}).status_code == 401
+    assert client.post("/api/live/ingest/cells", json=body, headers={"X-Device-Token": tok}).status_code == 200
+    # rotate → old token dead
+    r = client.patch(f"/api/live/devices/{d['id']}", headers=admin_h, json={"rotate_token": True}).json()
+    assert client.post("/api/live/ingest/cells", json=body, headers={"X-Device-Token": tok}).status_code == 401
+    assert client.post("/api/live/ingest/cells", json=body, headers={"X-Device-Token": r["token"]}).status_code == 200
+    client.patch(f"/api/live/devices/{d['id']}", headers=admin_h, json={"is_active": False})
+    assert client.post("/api/live/ingest/cells", json=body, headers={"X-Device-Token": r["token"]}).status_code == 403
+
+
+def test_cell_ingest_validation_measurements_and_rules(client, admin_h, viewer_h):
+    tok = _register(client, admin_h, "phone-rules", "phone")["token"]
+    h = {"X-Device-Token": tok}
+    db = SessionLocal()
+    ref = db.query(Cell).filter(Cell.rat == "4G").first()
+    n_meas0 = db.query(Measurement).filter(Measurement.data_status == "VERIFIED_SOURCE").count()
+    db.close()
+    base = {"rat": "4G", "registered": True, "mcc": ref.mcc, "mnc": ref.mnc, "lac_tac": ref.lac_tac,
+            "cell_identity": ref.cell_identity, "pci": ref.pci, "lat": 0.5, "lon": 0.5, "loc_accuracy_m": 10}
+    # 25 normal reports on a reference cell → measurements stored, no alerts
+    obs = [base | {"observed_at": _now(-600 + 20 * i), "rsrp": -95 + (i % 3), "rsrq": -11, "sinr": 9} for i in range(25)]
+    bad = [base | {"observed_at": _now(), "rat": "6G"}, base | {"observed_at": "2020-01-01T00:00:00Z"},
+           base | {"observed_at": _now(), "pci": 900}, base | {"observed_at": "2026-01-01T00:00:00"}]
+    r = client.post("/api/live/ingest/cells", headers=h, json={"observations": obs + bad}).json()
+    assert r["accepted"] == 25 and r["rejected"] == 4 and r["indicators_raised"] == []
+    db = SessionLocal()
+    assert db.query(Measurement).filter(Measurement.data_status == "VERIFIED_SOURCE").count() == n_meas0 + 25 * 3
+    m = db.query(Measurement).filter(Measurement.data_status == "VERIFIED_SOURCE", Measurement.metric == "RSRP").first()
+    assert m.uncertainty == 3.0 and m.cell_id == ref.id
+    db.close()
+    # identity conflict: same global id, different PCI
+    r = client.post("/api/live/ingest/cells", headers=h, json={"observations": [
+        base | {"observed_at": _now(-5), "pci": (ref.pci + 7) % 504, "rsrp": -94}]}).json()
+    assert "identity_conflict" in r["indicators_raised"]
+    # RSRP jump on the reference cell (history ≈ -95, now -60)
+    r = client.post("/api/live/ingest/cells", headers=h, json={"observations": [
+        base | {"observed_at": _now(-4), "rsrp": -60}]}).json()
+    assert "rsrp_jump" in r["indicators_raised"]
+    # unknown strong cell, then 2G downgrade on it → unknown_cell + combined
+    unk = base | {"cell_identity": 0xABCDE01, "lac_tac": 4242, "pci": 77, "rsrp": -62}
+    r = client.post("/api/live/ingest/cells", headers=h, json={"observations": [unk | {"observed_at": _now(-3)}]}).json()
+    assert "unknown_cell" in r["indicators_raised"] and "combined" in r["indicators_raised"]
+    r = client.post("/api/live/ingest/cells", headers=h, json={"observations": [
+        {"observed_at": _now(-2), "rat": "2G", "registered": True, "mcc": ref.mcc, "mnc": ref.mnc, "lac_tac": 4242,
+         "cell_identity": 31337, "rssi": -70}]}).json()
+    assert "rat_downgrade" in r["indicators_raised"]
+    # dedup: same unknown cell again → no new alert
+    r = client.post("/api/live/ingest/cells", headers=h, json={"observations": [unk | {"observed_at": _now(-1)}]}).json()
+    assert "unknown_cell" not in r["indicators_raised"]
+    db = SessionLocal()
+    a = db.query(Alert).filter(Alert.detector == "live:unknown_cell").first()
+    assert a.classification == "UNCLASSIFIED_OBSERVATION" and a.data_status == "VERIFIED_SOURCE"
+    c = db.query(Cell).filter(Cell.cell_identity == 0xABCDE01).first()
+    assert c.data_status == "ESTIMATED" and c.site.coord_precision_m == 5000.0
+    db.close()
+    st = client.get("/api/live/status", headers=viewer_h).json()
+    assert st["counts"]["observations_total"] >= 29 and any(x["name"] == "phone-rules" and x["online"] for x in st["devices"])
+    assert st["alerts"] and all(x["detector"].startswith("live:") for x in st["alerts"])
+
+
+def _csv_sweep(ts: datetime, floor: float, rng, carrier=None):
+    """rtl_power-style rows: 2 hops of 1 MHz, 200 bins each (5 kHz)."""
+    rows = []
+    for hop in range(2):
+        lo = 925e6 + hop * 1e6
+        p = floor + rng.normal(0, 0.3, 200)
+        if carrier:
+            f = lo + 5e3 * np.arange(200)
+            p = np.where(np.abs(f - carrier[0]) < 100e3, np.maximum(p, carrier[1]), p)
+        rows.append(f"{ts:%Y-%m-%d}, {ts:%H:%M:%S}, {lo:.0f}, {lo + 1e6:.0f}, 5000.00, 16, " +
+                    ", ".join(f"{v:.2f}" for v in p))
+    return "\n".join(rows) + "\n"
+
+
+def test_rtl_power_parse_summary_and_floor_accuracy():
+    rng = np.random.default_rng(1)
+    ts = datetime.now(UTC).replace(microsecond=0, tzinfo=None)
+    sw = LS.parse_rtl_power_csv(_csv_sweep(ts, -42.0, rng, (925.5e6, -12.0)), utc_offset_minutes=330)
+    assert len(sw) == 1 and len(sw[0]["power_db"]) == 400 and sw[0]["bin_hz"] == 5000
+    assert datetime.fromisoformat(sw[0]["observed_at"]) == (ts - timedelta(minutes=330)).replace(tzinfo=UTC)
+    s = LS.summarise(sw[0]["f_start_hz"], sw[0]["bin_hz"], np.asarray(sw[0]["power_db"]))
+    assert abs(s["noise_floor_db"] - (-42.0 - 0.3 * 0.84)) < 0.15  # P20 of N(μ,0.3): μ − 0.84σ
+    assert abs(s["occupancy"] - 40 / 400) < 0.01 and abs(s["peak_hz"] - 925.5e6) < 100e3
+    with pytest.raises(ValueError):
+        LS.parse_rtl_power_csv("2026-01-01, 00:00:00, 10, 5, 1, 1, -3\n")
+
+
+def test_sweep_rise_detection_and_three_sensor_localization(client, admin_h, viewer_h):
+    lat0, lon0 = 12.9716, 77.5946
+    fr = LocalFrame(lat0, lon0)
+    pos = [(-1500, -1200), (1600, -1000), (200, 1700), (-1400, 1300)]
+    emitter = np.array([250.0, -150.0])
+    devs = []
+    for i, (e, n) in enumerate(pos):
+        lat, lon = fr.latlon(e, n)
+        devs.append((_register(client, admin_h, f"sdr-{i}", "sdr", latitude=lat, longitude=lon)["token"], np.array([e, n])))
+    rng = np.random.default_rng(5)
+    t0 = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=30)
+    for k in range(12):  # quiet baseline
+        for tok, _ in devs:
+            ts = (t0 + timedelta(minutes=k)).replace(tzinfo=None)
+            r = client.post("/api/live/ingest/sweeps", headers={"X-Device-Token": tok, "Content-Type": "text/csv"},
+                            content=_csv_sweep(ts, -42.0, rng))
+            assert r.status_code == 200 and r.json()["indicators_raised"] == [], r.text
+    ts = (t0 + timedelta(minutes=20)).replace(tzinfo=None)
+    fired = []
+    for tok, xy in devs:  # emitter at 925.5 MHz, log-distance n=3 from P0 = +80 dB (rel.) at 1 m
+        d = float(np.hypot(*(xy - emitter)))
+        lvl = 80 - 30 * math.log10(d)
+        r = client.post("/api/live/ingest/sweeps", headers={"X-Device-Token": tok, "Content-Type": "text/csv"},
+                        content=_csv_sweep(ts, -42.0, rng, (925.5e6, lvl)))
+        fired += r.json()["indicators_raised"]
+    assert fired.count("spectrum_rise") == 4 and "source_localization" in fired
+    db = SessionLocal()
+    a = db.query(Alert).filter(Alert.detector == "live:source_localization").first()
+    est = a.telemetry["estimate"]
+    db.close()
+    err = float(np.hypot(*(fr.to_enu(est["lat"], est["lon"])[:2] - emitter)))
+    assert a.data_status == "ESTIMATED" and len(est["sensors"]) >= 3
+    assert err < max(150.0, est["ellipse"]["semi_major_m"]), (err, est["ellipse"])
+    st = client.get("/api/live/status", headers=viewer_h).json()
+    assert len(st["latest_sweeps"]) >= 4 and st["noise_floor_history"]["sdr-0"]
+    # phones cannot post sweeps
+    ptok = _register(client, admin_h, "phone-nosweep", "phone")["token"]
+    assert client.post("/api/live/ingest/sweeps", headers={"X-Device-Token": ptok},
+                       json={"sweeps": []}).status_code == 422
+
+
+def test_opencellid_api_mapping_paging_and_errors(client, admin_h, monkeypatch):
+    assert client.post("/api/live/opencellid/fetch", headers=admin_h, json={"lat_min": 1, "lon_min": 1, "lat_max": 1.01,
+                                                                            "lon_max": 1.01}).status_code == 503
+    monkeypatch.setattr(OA.get_settings(), "opencellid_key", "pk.test")
+    calls = []
+
+    def fake(url):
+        calls.append(url)
+        off = int(url.split("offset=")[1].split("&")[0])
+        cells = [{"lat": 1.001 + i * 1e-4, "lon": 1.002, "mcc": 404, "mnc": 45, "lac": 1234, "cellid": 26453761 + off + i,
+                  "radio": "LTE", "range": 800, "samples": 12, "averageSignalStrength": 0, "changeable": 1}
+                 for i in range(50 if off == 0 else 7)]
+        return {"count": 57, "cells": cells}
+    rows, meta = OA.fetch_area(1.0, 1.0, 1.01, 1.01, getter=fake)
+    assert len(rows) == 57 and meta["pages"] == 2 and "key=pk.test" in calls[0]
+    assert rows[0]["net"] == "45" and rows[0]["area"] == "1234" and rows[0]["radio"] == "LTE"
+    with pytest.raises(ValueError):
+        OA.fetch_area(0, 0, 1, 1, getter=fake)
+    with pytest.raises(RuntimeError):
+        OA.fetch_area(1.0, 1.0, 1.01, 1.01, getter=lambda u: {"error": "API key invalid", "code": 2})
+    monkeypatch.setattr(OA, "_get", fake)
+    r = client.post("/api/live/opencellid/fetch", headers=admin_h,
+                    json={"lat_min": 1.0, "lon_min": 1.0, "lat_max": 1.01, "lon_max": 1.01}).json()
+    assert r["imported"] == 57 and r["rejected"] == 0 and "CC BY-SA" in r["attribution"]
+    db = SessionLocal()
+    c = db.query(Cell).filter(Cell.mcc == "404", Cell.cell_identity == 26453761).first()
+    assert c.data_status == "ESTIMATED" and c.site.coord_precision_m == 800
+    db.close()
+
+
+def test_agent_termux_mapping_and_rtl_power_parser():
+    ag = _agent()
+    termux = json.loads((ROOT / "tools" / "agent" / "samples" / "termux_cellinfo.json").read_text())
+    loc = {"latitude": 12.97, "longitude": 77.59, "accuracy": 12.5}
+    out = ag.map_termux(termux, loc, now="2026-12-11T10:00:00Z")
+    lte = [o for o in out if o["rat"] == "4G" and o["registered"]][0]
+    assert lte["mcc"] == "404" and lte["mnc"] == "45" and lte["cell_identity"] == 26453761 and lte["pci"] == 101
+    assert lte["rsrp"] == -97 and lte["lat"] == 12.97 and lte["loc_accuracy_m"] == 12.5
+    nb = [o for o in out if not o["registered"] and o["rat"] == "4G"]
+    assert nb and nb[0]["cell_identity"] is None and nb[0]["pci"] == 233  # LTE neighbours carry PCI/EARFCN only
+    nr = [o for o in out if o["rat"] == "5G"]
+    assert nr and nr[0]["rsrp"] == -88
+    for o in out:
+        assert not ({"imsi", "imei", "msisdn", "iccid"} & set(o))
+    ts = datetime(2026, 12, 11, 15, 30, 0)
+    rows = _csv_sweep(ts, -40, np.random.default_rng(0))
+    a = ag.parse_rtl_power(rows.splitlines(), utc_offset_minutes=330)
+    b = LS.parse_rtl_power_csv(rows, utc_offset_minutes=330)
+    assert len(a) == 1 and a[0]["observed_at"].replace("Z", "+00:00") == b[0]["observed_at"]
+    assert np.allclose(a[0]["power_db"], b[0]["power_db"])
+
+
+def test_fresh_setup_creates_only_admin(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    env = {**__import__("os").environ, "CELLGUARD_DATABASE_URL": f"sqlite:///{tmp_path}/fresh.db",
+           "CELLGUARD_ADMIN_PASSWORD": "Fresh-Install-Pass-2026", "CELLGUARD_KEYS_DIR": str(tmp_path / "keys")}
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, "-m", "app.setup", "--admin", "boss"], cwd=root, env=env, capture_output=True,
+                       text=True)
+    assert r.returncode == 0, r.stderr
+    import sqlite3
+    con = sqlite3.connect(tmp_path / "fresh.db")
+    assert con.execute("select username, role from app_user").fetchall() == [("boss", "admin")]
+    for t in ("cell_site", "measurement", "signal_capture", "alert", "case_record", "model_registry", "lab_scenario_run"):
+        assert con.execute(f"select count(*) from {t}").fetchone()[0] == 0, t
+    assert "\"live\"" in con.execute("select value from system_setting where key='installation'").fetchone()[0]
+    con.close()
+    r2 = subprocess.run([sys.executable, "-m", "app.setup"], cwd=root, env=env, capture_output=True, text=True)
+    assert r2.returncode != 0 and "refusing" in r2.stderr
+    env["CELLGUARD_ADMIN_PASSWORD"] = "CellGuard!Admin2026"
+    env["CELLGUARD_DATABASE_URL"] = f"sqlite:///{tmp_path}/other.db"
+    r3 = subprocess.run([sys.executable, "-m", "app.setup"], cwd=root, env=env, capture_output=True, text=True)
+    assert r3.returncode != 0 and "demo password" in r3.stderr

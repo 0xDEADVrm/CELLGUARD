@@ -46,9 +46,9 @@ def models(db: Session = Depends(get_db), _=Depends(viewer)):
 @router.get("/latest-evaluation")
 def latest(db: Session = Depends(get_db), _=Depends(viewer)):
     m = db.query(ModelRegistry).filter(ModelRegistry.is_active.is_(True)).order_by(ModelRegistry.id.desc()).first()
-    if not m:
-        raise HTTPException(404, "no model trained yet — POST /api/anomaly/evaluate")
-    return {"model_id": m.id, "algorithm": m.algorithm, "trained_at": iso(m.trained_at), **m.metrics_json}
+    if not m:  # fresh installation: an empty state, not an error
+        return {"available": False, "detail": "No model trained yet. Train + evaluate to create one."}
+    return {"available": True, "model_id": m.id, "algorithm": m.algorithm, "trained_at": iso(m.trained_at), **m.metrics_json}
 
 
 @router.get("/catalog")

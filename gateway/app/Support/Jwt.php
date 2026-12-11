@@ -58,7 +58,8 @@ final class Jwt
     {
         $now = time();
 
-        return FJwt::encode(['sub' => $username, 'role' => $role, 'iat' => $now,
+        // iat_ms: millisecond issue time, so a sign-out revokes tokens issued earlier in the same second.
+        return FJwt::encode(['sub' => $username, 'role' => $role, 'iat' => $now, 'iat_ms' => (int) floor(microtime(true) * 1000),
             'exp' => $now + 60 * (int) config('cellguard.jwt_ttl_minutes'), 'iss' => self::ISSUER], self::secret(), 'HS256');
     }
 

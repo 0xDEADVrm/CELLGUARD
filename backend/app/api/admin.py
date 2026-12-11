@@ -41,6 +41,22 @@ def overview(db: Session = Depends(get_db), _=Depends(viewer)):
     model = db.query(ModelRegistry).filter(ModelRegistry.is_active.is_(True)).first()
     val = db.get(SystemSetting, "last_validation")
     recent = db.query(Alert).order_by(Alert.id.desc()).limit(8).all()
+    from app.models import LiveCellObservation, LiveDevice, LiveSpectrumSweep
+    from app.live.devices import device_dict
+    st = db.get(SystemSetting, "installation")
+    has_syn = any(s.source_type == "synthetic" for s in srcs)
+    inst = st.value if st else {"mode": "demo" if has_syn else "live", "demo_data": has_syn}
+    devs = db.query(LiveDevice).all()
+    live = {"devices": len(devs), "online": sum(1 for d in devs if device_dict(d, now)["online"]),
+            "observations": db.query(LiveCellObservation).count(), "sweeps": db.query(LiveSpectrumSweep).count()}
+    envs = []
+    if any(s.source_type in ("public", "licensed") for s in srcs):
+        envs.append("Authorized/public reference metadata (ESTIMATED positions)")
+    if devs:
+        envs.append(f"Live receive-only sensors ({live['online']}/{live['devices']} online)")
+    if has_syn:
+        envs.append("Digital twin (SIMULATED, test PLMN 001-01)")
+    envs.append("Isolated security lab (loopback + in-process toy services)")
     return {
         "sources": [{"name": s.name, "type": s.source_type, "trust_level": s.trust_level, "last_sync": iso(s.last_sync),
                      "age_hours": round((now - s.last_sync.replace(tzinfo=now.tzinfo)).total_seconds() / 3600, 1)} for s in srcs],
@@ -57,8 +73,9 @@ def overview(db: Session = Depends(get_db), _=Depends(viewer)):
         "validation": val.value["summary"] | {"run_at": val.value.get("run_at")} if val else None,
         "recent_alerts": [{"id": a.id, "severity": a.severity, "title": a.title, "category": a.category,
                            "created_at": iso(a.created_at), "status": a.status} for a in recent],
-        "environments": ["Authorized/public metadata (none loaded by default)", "Digital twin (SIMULATED, test PLMN 001-01)",
-                         "Isolated security lab (loopback + in-process toy services)"],
+        "environments": envs,
+        "installation": inst,
+        "live": live,
     }
 
 

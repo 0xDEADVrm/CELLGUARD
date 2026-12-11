@@ -49,6 +49,20 @@ CELLGUARD is built for **authorized research, education and defensive security**
    (good / ambiguous / inconsistent / weak) and the reasons. When the geometry allows two answers, both are shown.
    The ground truth of synthetic runs is hidden unless the analyst asks for it.
 
+6. **Live data from your own devices only.**
+   * Live mode accepts data only from registered receive-only sensors carrying an authorization reference: your own
+     phone's modem reports, and SDR power sweeps.
+   * It does not collect IMSI/IMEI/MSISDN or decode any traffic.
+   * A phone's location is personal data of its user, so register only devices whose users have been informed.
+   * Telecommunications Act, 2023: owning or operating radio *receivers* may still need authorization or
+     licensing for some equipment or bands. Confirm before deploying SDR sensors.
+7. **Monitoring your own platform users.**
+   * The User Activity log records what each account does in CELLGUARD. It does not record anything the user does
+     outside CELLGUARD.
+   * Users are notified at sign-in.
+   * Under the DPDP Act, 2023, keep the purpose (security, accountability, forensic integrity) documented, the
+     retention limited, and access restricted to administrators. Confirm employee-monitoring notices with counsel.
+
 ## 4. Before any real-world use: checklist ⚖
 
 - [ ] Written authorization defining scope, purpose, data types, locations and duration.
@@ -60,3 +74,7 @@ CELLGUARD is built for **authorized research, education and defensive security**
 - [ ] Forensic SOP aligned with BSA §63 certification and BNSS procedures; trained personnel.
 - [ ] CERT-In reporting process for qualifying incidents (6-hour reporting direction).
 - [ ] Ethics review if the work is academic research involving people or their devices.
+- [ ] Live sensors: device-owner consent or notice for phone location data, receiver licensing check, written
+      authorization per device (recorded as `authorization_ref`).
+- [ ] User-activity monitoring: written notice to users (shown at sign-in), retention period (`activity_days`),
+      and who may review it.

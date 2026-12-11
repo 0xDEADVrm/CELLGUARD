@@ -1,3 +1,32 @@
+CREATE TABLE activity_event (
+	id INTEGER NOT NULL, 
+	timestamp_utc DATETIME NOT NULL, 
+	username VARCHAR(64) NOT NULL, 
+	role VARCHAR(32), 
+	category VARCHAR(16) NOT NULL, 
+	module VARCHAR(48) NOT NULL, 
+	action VARCHAR(128) NOT NULL, 
+	method VARCHAR(8) NOT NULL, 
+	path VARCHAR(255) NOT NULL, 
+	status INTEGER NOT NULL, 
+	duration_ms FLOAT, 
+	ip VARCHAR(64), 
+	user_agent VARCHAR(255), 
+	filename VARCHAR(255), 
+	bytes BIGINT, 
+	content_sha256 VARCHAR(64), 
+	detail JSON NOT NULL, 
+	previous_event_hash VARCHAR(64) NOT NULL, 
+	event_hash VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE INDEX ix_activity_event_username ON activity_event (username);
+
+CREATE INDEX ix_activity_event_timestamp_utc ON activity_event (timestamp_utc);
+
+CREATE INDEX ix_activity_event_category ON activity_event (category);
+
 CREATE TABLE app_user (
 	id INTEGER NOT NULL, 
 	username VARCHAR(64) NOT NULL, 
@@ -55,6 +84,28 @@ CREATE TABLE lab_scenario_run (
 	safety_scope VARCHAR(255) NOT NULL, 
 	run_by VARCHAR(64) NOT NULL, 
 	PRIMARY KEY (id)
+);
+
+CREATE TABLE live_device (
+	id INTEGER NOT NULL, 
+	name VARCHAR(64) NOT NULL, 
+	kind VARCHAR(16) NOT NULL, 
+	token_sha256 VARCHAR(64) NOT NULL, 
+	token_hint VARCHAR(12) NOT NULL, 
+	authorization_ref VARCHAR(255) NOT NULL, 
+	owner VARCHAR(64) NOT NULL, 
+	latitude FLOAT, 
+	longitude FLOAT, 
+	position_precision_m FLOAT, 
+	notes TEXT NOT NULL, 
+	is_active BOOLEAN NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	last_seen_at DATETIME, 
+	last_ip VARCHAR(64), 
+	records_received INTEGER NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (name), 
+	UNIQUE (token_sha256)
 );
 
 CREATE TABLE localization_run (
@@ -118,6 +169,17 @@ CREATE TABLE test_identity (
 	lab_ip VARCHAR(45) NOT NULL, 
 	scenario_key VARCHAR(64) NOT NULL, 
 	PRIMARY KEY (id)
+);
+
+CREATE TABLE user_presence (
+	username VARCHAR(64) NOT NULL, 
+	role VARCHAR(32), 
+	last_seen_utc DATETIME NOT NULL, 
+	last_ip VARCHAR(64), 
+	last_page VARCHAR(255), 
+	last_login_utc DATETIME, 
+	last_logout_utc DATETIME, 
+	PRIMARY KEY (username)
 );
 
 CREATE TABLE alert (
@@ -207,6 +269,27 @@ CREATE TABLE evidence_item (
 
 CREATE INDEX ix_evidence_item_case_id ON evidence_item (case_id);
 
+CREATE TABLE live_spectrum_sweep (
+	id INTEGER NOT NULL, 
+	device_id INTEGER NOT NULL, 
+	observed_at DATETIME NOT NULL, 
+	f_start_hz FLOAT NOT NULL, 
+	f_stop_hz FLOAT NOT NULL, 
+	bin_hz FLOAT NOT NULL, 
+	power_db JSON NOT NULL, 
+	noise_floor_db FLOAT NOT NULL, 
+	occupancy FLOAT NOT NULL, 
+	peak_hz FLOAT NOT NULL, 
+	peak_db FLOAT NOT NULL, 
+	band_power_db JSON NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(device_id) REFERENCES live_device (id)
+);
+
+CREATE INDEX ix_live_spectrum_sweep_observed_at ON live_spectrum_sweep (observed_at);
+
+CREATE INDEX ix_live_spectrum_sweep_device_id ON live_spectrum_sweep (device_id);
+
 CREATE TABLE signal_capture (
 	id INTEGER NOT NULL, 
 	label VARCHAR(128) NOT NULL, 
@@ -284,6 +367,37 @@ CREATE TABLE custody_event (
 
 CREATE INDEX ix_custody_event_evidence_id ON custody_event (evidence_id);
 
+CREATE TABLE live_cell_observation (
+	id INTEGER NOT NULL, 
+	device_id INTEGER NOT NULL, 
+	observed_at DATETIME NOT NULL, 
+	received_at DATETIME NOT NULL, 
+	rat VARCHAR(4) NOT NULL, 
+	mcc VARCHAR(3), 
+	mnc VARCHAR(3), 
+	lac_tac INTEGER, 
+	cell_identity BIGINT, 
+	pci INTEGER, 
+	arfcn INTEGER, 
+	registered BOOLEAN NOT NULL, 
+	rsrp FLOAT, 
+	rsrq FLOAT, 
+	sinr FLOAT, 
+	rssi FLOAT, 
+	probe_lat FLOAT, 
+	probe_lon FLOAT, 
+	probe_accuracy_m FLOAT, 
+	matched_cell_id INTEGER, 
+	match_source VARCHAR(16), 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(device_id) REFERENCES live_device (id), 
+	FOREIGN KEY(matched_cell_id) REFERENCES cell (id)
+);
+
+CREATE INDEX ix_live_cell_observation_observed_at ON live_cell_observation (observed_at);
+
+CREATE INDEX ix_live_cell_observation_device_id ON live_cell_observation (device_id);
+
 CREATE TABLE measurement (
 	id INTEGER NOT NULL, 
 	cell_id INTEGER NOT NULL, 
@@ -304,6 +418,6 @@ CREATE TABLE measurement (
 	FOREIGN KEY(source_id) REFERENCES network_source (id)
 );
 
-CREATE INDEX ix_measurement_cell_id ON measurement (cell_id);
-
 CREATE INDEX ix_measurement_observed_at ON measurement (observed_at);
+
+CREATE INDEX ix_measurement_cell_id ON measurement (cell_id);

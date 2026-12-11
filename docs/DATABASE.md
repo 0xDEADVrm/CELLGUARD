@@ -12,13 +12,42 @@ erDiagram
     case_record ||--o{ case_note : "case_id"
     network_source ||--o{ cell_site : "source_id"
     case_record ||--o{ evidence_item : "case_id"
+    live_device ||--o{ live_spectrum_sweep : "device_id"
     network_source ||--o{ signal_capture : "source_id"
     signal_capture ||--o{ analysis_run : "capture_id"
     cell_site ||--o{ cell : "site_id"
     evidence_item ||--o{ custody_event : "evidence_id"
-    network_source ||--o{ measurement : "source_id"
+    live_device ||--o{ live_cell_observation : "device_id"
+    cell ||--o{ live_cell_observation : "matched_cell_id"
     cell ||--o{ measurement : "cell_id"
+    network_source ||--o{ measurement : "source_id"
 ```
+
+## `activity_event`
+
+Per-user activity trail written by the gateway (page views, analyses, downloads, changes, sign-in/out). Hash-chained like the audit log so deletions/edits are detectable. Holds no request bodies of secrets: sensitive keys are redacted before storage (gateway ActivityLogger).
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `timestamp_utc` | DATETIME | no | indexed |
+| `username` | VARCHAR(64) | no | indexed |
+| `role` | VARCHAR(32) | yes |  |
+| `category` | VARCHAR(16) | no | indexed |
+| `module` | VARCHAR(48) | no |  |
+| `action` | VARCHAR(128) | no |  |
+| `method` | VARCHAR(8) | no |  |
+| `path` | VARCHAR(255) | no |  |
+| `status` | INTEGER | no |  |
+| `duration_ms` | FLOAT | yes |  |
+| `ip` | VARCHAR(64) | yes |  |
+| `user_agent` | VARCHAR(255) | yes |  |
+| `filename` | VARCHAR(255) | yes |  |
+| `bytes` | BIGINT | yes |  |
+| `content_sha256` | VARCHAR(64) | yes |  |
+| `detail` | JSON | no |  |
+| `previous_event_hash` | VARCHAR(64) | no |  |
+| `event_hash` | VARCHAR(64) | no |  |
 
 ## `app_user`
 
@@ -83,6 +112,31 @@ Unique constraints: (case_number)
 | `detection_latency_ms` | FLOAT | yes |  |
 | `safety_scope` | VARCHAR(255) | no |  |
 | `run_by` | VARCHAR(64) | no |  |
+
+## `live_device`
+
+A registered receive-only sensor: the operator's own phone (modem cell-info + location) or an SDR spectrum sensor at a fixed, surveyed position. Authenticates with a random device token of which only the SHA-256 is stored.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `name` | VARCHAR(64) | no | unique |
+| `kind` | VARCHAR(16) | no |  |
+| `token_sha256` | VARCHAR(64) | no | unique |
+| `token_hint` | VARCHAR(12) | no |  |
+| `authorization_ref` | VARCHAR(255) | no |  |
+| `owner` | VARCHAR(64) | no |  |
+| `latitude` | FLOAT | yes |  |
+| `longitude` | FLOAT | yes |  |
+| `position_precision_m` | FLOAT | yes |  |
+| `notes` | TEXT | no | default `` |
+| `is_active` | BOOLEAN | no | default `True` |
+| `created_at` | DATETIME | no |  |
+| `last_seen_at` | DATETIME | yes |  |
+| `last_ip` | VARCHAR(64) | yes |  |
+| `records_received` | INTEGER | no | default `0` |
+
+Unique constraints: (name); (token_sha256)
 
 ## `localization_run`
 
@@ -154,6 +208,20 @@ Unique constraints: (name)
 | `synthetic_device_id` | VARCHAR(32) | no |  |
 | `lab_ip` | VARCHAR(45) | no |  |
 | `scenario_key` | VARCHAR(64) | no |  |
+
+## `user_presence`
+
+Last-seen state per user (updated on every authenticated request, including polls).
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `username` | VARCHAR(64) | no | PK |
+| `role` | VARCHAR(32) | yes |  |
+| `last_seen_utc` | DATETIME | no |  |
+| `last_ip` | VARCHAR(64) | yes |  |
+| `last_page` | VARCHAR(255) | yes |  |
+| `last_login_utc` | DATETIME | yes |  |
+| `last_logout_utc` | DATETIME | yes |  |
 
 ## `alert`
 
@@ -231,6 +299,25 @@ Unique constraints: (name)
 
 Unique constraints: (evidence_number)
 
+## `live_spectrum_sweep`
+
+One receive-only power sweep from an SDR sensor (e.g. rtl_power). Power is uncalibrated relative dB unless the device has a calibration reference.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `device_id` | INTEGER | no | FK → live_device.id, indexed |
+| `observed_at` | DATETIME | no | indexed |
+| `f_start_hz` | FLOAT | no |  |
+| `f_stop_hz` | FLOAT | no |  |
+| `bin_hz` | FLOAT | no |  |
+| `power_db` | JSON | no |  |
+| `noise_floor_db` | FLOAT | no |  |
+| `occupancy` | FLOAT | no |  |
+| `peak_hz` | FLOAT | no |  |
+| `peak_db` | FLOAT | no |  |
+| `band_power_db` | JSON | no |  |
+
 ## `signal_capture`
 
 | Column | Type | Null | Key / default |
@@ -306,6 +393,34 @@ Append-only, hash-chained chain-of-custody log (per evidence item).
 | `hash_at_event` | VARCHAR(64) | yes |  |
 | `previous_event_hash` | VARCHAR(64) | no |  |
 | `event_hash` | VARCHAR(64) | no |  |
+
+## `live_cell_observation`
+
+One modem cell-info record from a registered phone (serving or neighbour cell). Values are the modem's own reports (MEASURED, uncalibrated handset); missing values stay NULL.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `device_id` | INTEGER | no | FK → live_device.id, indexed |
+| `observed_at` | DATETIME | no | indexed |
+| `received_at` | DATETIME | no |  |
+| `rat` | VARCHAR(4) | no |  |
+| `mcc` | VARCHAR(3) | yes |  |
+| `mnc` | VARCHAR(3) | yes |  |
+| `lac_tac` | INTEGER | yes |  |
+| `cell_identity` | BIGINT | yes |  |
+| `pci` | INTEGER | yes |  |
+| `arfcn` | INTEGER | yes |  |
+| `registered` | BOOLEAN | no | default `False` |
+| `rsrp` | FLOAT | yes |  |
+| `rsrq` | FLOAT | yes |  |
+| `sinr` | FLOAT | yes |  |
+| `rssi` | FLOAT | yes |  |
+| `probe_lat` | FLOAT | yes |  |
+| `probe_lon` | FLOAT | yes |  |
+| `probe_accuracy_m` | FLOAT | yes |  |
+| `matched_cell_id` | INTEGER | yes | FK → cell.id |
+| `match_source` | VARCHAR(16) | yes |  |
 
 ## `measurement`
 

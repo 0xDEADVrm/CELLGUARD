@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (admin, alerts, anomaly, auth, crypto, forensics, lab, localization, network, reports, rf, security,
-                     signal, spectrum)
+                     signal, spectrum, live)
 from app.core.config import get_settings
 from app.core.db import init_db
 
@@ -77,7 +77,7 @@ async def unhandled(request: Request, exc: Exception):  # safe errors: no stack 
 
 
 for r in (auth, network, signal, spectrum, rf, crypto, security, anomaly, lab, forensics, alerts, reports, admin,
-          localization):
+          localization, live):
     app.include_router(r.router)
 
 

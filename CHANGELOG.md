@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.1.0 — 2026-12-11
+
+### Added
+* **Fresh live installation:** `python -m app.setup` creates the schema and one administrator, with no demo
+  accounts and no simulated data. It refuses to touch an existing installation or the published demo password.
+  The header and Overview show LIVE INSTALL or DEMO DATA.
+* **Live Monitor** (dashboard section 2, `/api/live/*`): real-time, receive-only intake from registered sensors.
+  * Device registry with one-time `cgd_` tokens (stored as SHA-256), rotation and disable.
+  * Phones (Termux:API) post their own modem cell info and location. Matched serving cells add VERIFIED_SOURCE
+    measurements with the TS 36.133 σ. Cells first seen live are stored as ESTIMATED at the device position.
+  * SDR sensors post `rtl_power` sweeps: P20 noise floor, occupancy, peaks and 1 MHz band power.
+  * Indicator rules (UNCLASSIFIED observations): unknown cell, identity conflict, 4G/5G→2G downgrade, RSRP jump,
+    combined rogue-cell pattern, spectrum rise.
+  * Automatic RSS localization of a transmitter when ≥ 3 fixed SDR sensors see the same rise (ESTIMATED, with a
+    95 % ellipse).
+  * OpenCelliD `getInArea` fetch with your key, reusing the validated importer (ESTIMATED, CC BY-SA attribution).
+* **Sensor agent** `tools/agent/cellguard_agent.py` (stdlib only): `phone`, `rtl-power` and `replay` modes,
+  retry with backoff, and refusal to send tokens over plain HTTP to remote hosts.
+* **User Activity** (admin, dashboard section 18, `/api/admin/activity*`): the gateway records every signed-in
+  request.
+  * **Categories:** page opened, data viewed, analysis, download (SHA-256 of the bytes sent), upload, change,
+    sign-in, sign-out and denied.
+  * **Redaction:** secrets are redacted and polling is excluded.
+  * **Integrity:** the log is hash-chained and verified identically by PHP and Python. The page shows presence
+    (online now), per-user timelines and filters, and offers CSV export.
+* **Sign-out** (`POST /api/auth/logout`) revokes every token issued before it.
+* `scripts/live_check.py`: 22 end-to-end checks of a fresh live installation through the gateway.
+  `scripts/cross_verify.py` now also verifies the activity chain (18 checks).
+* Documentation: `docs/LIVE.md`, plus updates to the README, STARTUP_GUIDE, SECURITY and LEGAL_AND_ETHICS.
+
+### Changed
+* An empty database is a normal state.
+  * `/api/anomaly/latest-evaluation` and `/api/reports/validation` return `{"available": false}` instead of 404,
+    and every page renders on an empty database (checked with Playwright).
+* Localization scenarios no longer need the demo towers. They use the digital-twin sites, otherwise the positions
+  of registered SDR sensors, otherwise a built-in fictitious layout (always SIMULATED).
+* The sign-in notice states that activity is recorded. The username field is no longer pre-filled.
+* Overview environments and labels are derived from the data actually present.
+
+### Tests
+* Engine: 93 (7 new in `tests/test_live.py`).
+* Gateway: 30 (6 new in `ActivityTest`).
+* Accuracy suite unchanged at 33/33.
+* Playwright: 18 pages on both a demo and a fresh live install.
+* `cross_verify` 18/18 (demo), `live_check` 22/22 (live).
+* **Not tested here:** real handsets, SDR hardware, and the live OpenCelliD API.
+
 ## 2.0.0 — 2026-12-11
 
 ### Added

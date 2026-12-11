@@ -149,6 +149,20 @@ def main() -> int:
     check("custody chain incl. engine 'accessed'/'exported' events (PHP verifier)", s == 200 and cust["chain"]["valid"],
           ", ".join(e["action"] for e in cust["events"]))
 
+    print("7. User-activity chain (written by PHP, verified by both)")
+    db = SessionLocal()
+    try:
+        from app.core.activity import verify as verify_activity
+        av = verify_activity(db)
+        check("activity chain (Python verifier)", av["valid"], f"{av['checked']} events")
+    finally:
+        db.close()
+    s, avp, _ = gw.req("GET", "/api/admin/activity/verify")
+    check("activity chain (PHP verifier)", s == 200 and avp["valid"], f"{avp.get('checked')} events")
+    s, act, _ = gw.req("GET", "/api/admin/activity?username=investigator&category=download")
+    check("investigator's downloads visible to admin with SHA-256", s == 200 and act["total"] >= 2
+          and all(len(i["content_sha256"] or "") == 64 for i in act["items"]), f"{act.get('total')} downloads")
+
     failed = [r for r in RESULTS if not r[1]]
     print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} interoperability checks passed")
     return 1 if failed else 0

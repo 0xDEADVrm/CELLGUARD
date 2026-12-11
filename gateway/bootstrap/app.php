@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthenticateJwt;
+use App\Http\Middleware\RecordActivity;
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -27,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Behind nginx (Docker): trust the proxy addresses given in TRUSTED_PROXIES for client IPs.
         $tp = (string) env('TRUSTED_PROXIES', '');
         $middleware->trustProxies(at: $tp === '*' ? '*' : (array_filter(explode(',', $tp)) ?: null));
-        $middleware->api(remove: [ThrottleRequests::class.':api']);
+        $middleware->api(remove: [ThrottleRequests::class.':api'], append: [RecordActivity::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontReportDuplicates();

@@ -12,6 +12,8 @@ interface OverviewData {
   validation: { checks: number; passed: number; failed: string[]; run_at?: string } | null;
   recent_alerts: { id: number; severity: string; title: string; category: string; created_at: string; status: string }[];
   environments: string[];
+  installation?: { mode: string; demo_data: boolean };
+  live?: { devices: number; online: number; observations: number; sweeps: number };
 }
 
 export default function Overview() {
@@ -21,12 +23,12 @@ export default function Overview() {
   if (error) return <ErrorBox error={error} />;
   if (!d) return <Loading />;
   return (
-    <Page title="Overview Dashboard" subtitle="System health, data-source freshness, network digital twin, alerts, cases and lab status.">
-      <Note>Three separate data environments are in use: (1) authorized/public metadata imports, (2) the SIMULATED digital twin
-        (test PLMN 001-01, fictitious locations), (3) the isolated security lab (loopback TLS and in-process toy services). Results are labelled with their environment and data status.</Note>
+    <Page title="Overview Dashboard" subtitle="System health, live sensors, data-source freshness, network reference, alerts, cases and lab status.">
+      <Note>{d.installation?.demo_data ? "Demo installation" : "Live installation (no demo data)"}. Data environments in use: {d.environments.join("; ")}. Every result is labelled with its environment and data status (VERIFIED_SOURCE, DERIVED, ESTIMATED, SIMULATED).
+        {!d.installation?.demo_data && !d.counts.cells && !d.live?.devices && <> Nothing has been loaded yet: register sensors in <Link className="text-sky-300" to="/live">Live Monitor</Link> and import or fetch reference towers.</>}</Note>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <Stat label="Service" value={health?.status ?? "…"} tone={health?.status === "ok" ? "good" : "warn"} hint={health ? `v${health.version} · DB ${health.database ? "ok" : "down"}${health.engine ? ` · ${health.framework ?? "gateway"} + engine ${health.engine.reachable ? health.engine.status : "down"}` : ""}` : ""} />
-        <Stat label="Sites / cells" value={`${d.counts.sites} / ${d.counts.cells}`} hint="digital twin" />
+        <Stat label="Sites / cells" value={`${d.counts.sites} / ${d.counts.cells}`} hint={d.installation?.demo_data ? "digital twin + imports" : "reference + seen live"} />
         <Stat label="Measurements" value={d.counts.measurements.toLocaleString()} hint={`latest ${fmt.utc(d.measurement_latest)}`} />
         <Stat label="Signal captures" value={d.counts.captures} />
         <Stat label="Open alerts" value={d.counts.open_alerts} tone={d.counts.open_alerts ? "warn" : "good"} />
@@ -35,10 +37,12 @@ export default function Overview() {
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Alerts by severity">
-          {st && <Plot height={240} data={[{ type: "bar", x: ["critical", "high", "medium", "low"], y: ["critical", "high", "medium", "low"].map((k) => st.by_severity[k] ?? 0), marker: { color: ["#7f1d1d", "#e11d48", "#f59e0b", "#0ea5e9"] } }]} layout={{ margin: { l: 35, r: 10, t: 10, b: 30 } }} />}
+          {st && !Object.keys(st.by_severity).length && <p className="text-sm text-slate-500">No alerts yet.</p>}
+          {st && !!Object.keys(st.by_severity).length && <Plot height={240} data={[{ type: "bar", x: ["critical", "high", "medium", "low"], y: ["critical", "high", "medium", "low"].map((k) => st.by_severity[k] ?? 0), marker: { color: ["#7f1d1d", "#e11d48", "#f59e0b", "#0ea5e9"] } }]} layout={{ margin: { l: 35, r: 10, t: 10, b: 30 } }} />}
         </Card>
         <Card title="Alerts by category">
-          {st && <Plot height={240} data={[{ type: "pie", hole: 0.55, labels: Object.keys(st.by_category), values: Object.values(st.by_category), textinfo: "value" }]} layout={{ margin: { l: 10, r: 10, t: 10, b: 10 }, showlegend: true, legend: { font: { size: 9 } } }} />}
+          {st && !Object.keys(st.by_category).length && <p className="text-sm text-slate-500">No alerts yet.</p>}
+          {st && !!Object.keys(st.by_category).length && <Plot height={240} data={[{ type: "pie", hole: 0.55, labels: Object.keys(st.by_category), values: Object.values(st.by_category), textinfo: "value" }]} layout={{ margin: { l: 10, r: 10, t: 10, b: 10 }, showlegend: true, legend: { font: { size: 9 } } }} />}
         </Card>
         <Card title="Accuracy & validation status">
           <div className="space-y-3 text-sm">

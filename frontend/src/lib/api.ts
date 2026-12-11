@@ -18,8 +18,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, form?: FormData): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, form?: FormData, poll = false): Promise<T> {
   const headers: Record<string, string> = {};
+  // Automatic refreshes are marked so the activity log records what a person did, not timer ticks.
+  if (poll) headers["X-CG-Poll"] = "1";
   const t = getToken();
   if (t) headers.Authorization = `Bearer ${t}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -44,6 +46,7 @@ async function request<T>(method: string, path: string, body?: unknown, form?: F
 
 export const api = {
   get: <T,>(p: string) => request<T>("GET", p),
+  poll: <T,>(p: string) => request<T>("GET", p, undefined, undefined, true),
   post: <T,>(p: string, b?: unknown) => request<T>("POST", p, b ?? {}),
   patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
   put: <T,>(p: string, b: unknown) => request<T>("PUT", p, b),
@@ -66,3 +69,9 @@ export const fmt = {
   local: (s: string | null | undefined) => (s ? new Date(s).toLocaleString() : "—"),
   hz: (v: number) => (Math.abs(v) >= 1e9 ? `${(v / 1e9).toFixed(6)} GHz` : Math.abs(v) >= 1e6 ? `${(v / 1e6).toFixed(4)} MHz` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toFixed(3)} kHz` : `${v.toFixed(2)} Hz`),
 };
+
+/** Page-view beacon for the administrator's activity review (fire-and-forget). */
+export function pageView(page: string) {
+  if (!getToken()) return;
+  request("POST", "/api/activity/view", { page: page.slice(0, 255) }).catch(() => undefined);
+}

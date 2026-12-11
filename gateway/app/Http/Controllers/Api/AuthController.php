@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * POST /api/auth/login, GET /api/auth/me.
+ * POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me.
  * Argon2id (PHC) password verification shared with the engine; lockout after 5 failures for
  * 15 minutes; per-IP rate limit; every attempt is written to the hash-chained audit log.
  */
@@ -69,6 +69,15 @@ class AuthController extends ApiController
 
         return ['access_token' => Jwt::issue($u->username, $u->role), 'token_type' => 'bearer',
             'user' => ['username' => $u->username, 'role' => $u->role]];
+    }
+
+    /** Ends the session: tokens issued before now stop working (AuthenticateJwt); RecordActivity logs it. */
+    public function logout(Request $request)
+    {
+        $u = $this->user($request);
+        HashChain::audit($u->username, 'logout', 'user', $u->id, 'success', ['ip' => $request->ip() ?? 'unknown']);
+
+        return ['ok' => true];
     }
 
     public function me(Request $request)

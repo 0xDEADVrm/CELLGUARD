@@ -43,7 +43,7 @@ class ForensicsTest extends TestCase
         ], $this->as('investigator'))->assertOk()->json();
         $this->assertSame(hash('sha256', $bytes), $e['sha256']);
         $this->assertSame($c['case_number'].'-E001', $e['evidence_number']);
-        $this->assertSame('CELLGUARD gateway (Laravel) 2.0.0', $e['tool']);
+        $this->assertSame('CELLGUARD gateway (Laravel) '.config('cellguard.version'), $e['tool']);
         $path = DB::table('evidence_item')->where('id', $e['id'])->value('file_uri');
         $this->assertSame($this->evidenceDir.'/'.$c['case_number'].'/'.$c['case_number'].'-E001__capture1.pcap', $path,
             'path traversal characters stripped from the stored filename');

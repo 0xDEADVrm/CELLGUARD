@@ -55,6 +55,32 @@ These actions write a hash-chained audit record (actor, UTC time, action, object
 
 `GET /api/admin/audit` returns the log with a chain-verification result.
 
+### 3.1 User-activity monitoring (v2.1)
+
+Separately from the audit log, the gateway records **every signed-in request** in the hash-chained `activity_event`
+table:
+* **Categories:** page opened, data viewed, analysis run, download, upload, change, sign-in, sign-out and denied.
+* **Downloads and uploads:** the SHA-256 of the file bytes.
+* **Parameters:** stored with passwords, keys, tokens, plaintext, ciphertext, nonces and signatures redacted.
+* **Polling:** dashboard polling is excluded.
+
+Administrators review it in **User Activity** (`/api/admin/activity*`, admin role only): per-user timelines,
+presence, chain verification and CSV export, with spreadsheet-formula injection neutralised. Sign-out revokes every
+token issued before it (millisecond issue time).
+
+Users are told at sign-in that activity is recorded. Set a proportionate `activity_days` retention. Details are in
+[LIVE.md](LIVE.md).
+
+### 3.2 Live sensors
+
+* **Device tokens:** random `cgd_` + 256-bit tokens, shown once and stored as SHA-256. They are revocable (disable)
+  and rotatable.
+* **Scope:** a token can only post to `/api/live/ingest/*`, phones only cell records and SDRs only sweeps.
+* **Validation:** batches are capped (500 records, 200 sweeps, 8 MiB). Every record is checked against 3GPP
+  identifier ranges, physical value ranges and a time window (−7 d … +5 min). Invalid records are rejected and
+  counted, never coerced.
+* **Transport:** the agent refuses to send its token over plain HTTP to a non-local host.
+
 ## 4. Configuration & secrets
 
 * All secrets come from environment variables (`CELLGUARD_*`, see `.env.example`). `.env` is git-ignored and

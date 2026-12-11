@@ -5,7 +5,7 @@ const PAGES = [
   ["/spectrum", "Frequency"], ["/rf", "RF"], ["/polarization", "Polarization"],
   ["/crypto", "Encryption"], ["/security", "Security"], ["/anomaly", "Anomaly"], ["/localization", "Source Localization"],
   ["/lab", "Lab"], ["/forensics", "Forensics"], ["/alerts", "Alert"],
-  ["/reports", "Reports"], ["/admin", "Settings"],
+  ["/reports", "Reports"], ["/admin", "Settings"], ["/live", "Live Monitor"], ["/activity", "User Activity"],
 ];
 
 test("login and visit every dashboard section without errors", async ({ page }) => {

@@ -23,7 +23,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(r.access_token);
     setUser(r.user);
   };
-  const logout = () => { setToken(null); setUser(null); };
+  const logout = () => {
+    api.post("/api/auth/logout").catch(() => undefined).finally(() => { setToken(null); setUser(null); });
+  };
   const can = (r: Role) => !!user && RANK[user.role] >= RANK[r];
   return <AuthCtx.Provider value={{ user, ready, login, logout, can }}>{children}</AuthCtx.Provider>;
 }

@@ -1,6 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 
+/** Like useApi, but refreshes every `ms` (refreshes are sent as polls and not logged as user activity). */
+export function usePolling<T>(path: string | null, ms: number, deps: unknown[] = []) {
+  const r = useApi<T>(path, deps);
+  const { setData } = r;
+  useEffect(() => {
+    if (!path) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") api.poll<T>(path).then(setData).catch(() => undefined);
+    }, ms);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, ms, ...deps]);
+  return r;
+}
+
 export function useApi<T>(path: string | null, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);

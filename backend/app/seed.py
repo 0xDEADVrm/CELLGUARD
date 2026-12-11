@@ -102,6 +102,7 @@ def seed_demo(db):
     val = validation.run_all(fast=False)
     val["run_at"] = utcnow().isoformat()
     db.add(SystemSetting(key="last_validation", value=val, updated_by="seed"))
+    db.add(SystemSetting(key="installation", value={"mode": "demo", "demo_data": True}, updated_by="seed"))
     db.add(SystemSetting(key="retention_policy", value={"alerts_days": 365, "measurements_days": 180, "audit_days": 2555,
                                                         "evidence": "retain until case closed + legal hold review"},
                          updated_by="seed"))

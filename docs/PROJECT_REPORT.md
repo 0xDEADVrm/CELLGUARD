@@ -1,14 +1,15 @@
 # CELLGUARD — Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform
 
-**Project report, version 2.0.0 (11 December 2026)**
+**Project report, version 2.1.0 (11 December 2026)**
 
 | Companion document | Content |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | architecture, technology, DFDs, folder structure, phase mapping |
+| [LIVE.md](LIVE.md) | v2.1: fresh live installation, receive-only sensors and agent, live rules, user-activity monitoring |
 | [GATEWAY.md](GATEWAY.md) | Laravel gateway: responsibilities, request flow, cross-language contracts, operations |
 | [MODULES.md](MODULES.md) | science, algorithms, inputs, assumptions, validation and limitations of all modules, incl. source localization |
 | [DATABASE.md](DATABASE.md) | schema and ER diagram (generated from code) |
-| [API.md](API.md) | 84 REST operations with minimum role and serving component (generated from code) |
+| [API.md](API.md) | 100 REST operations (93 engine + 7 gateway-only) with minimum role and serving component (generated from code) |
 | [SECURITY.md](SECURITY.md) | threat model, controls, RBAC, hardening checklist |
 | [TESTING_AND_ACCURACY.md](TESTING_AND_ACCURACY.md) | test methodology and every measured accuracy figure |
 | [LEGAL_AND_ETHICS.md](LEGAL_AND_ETHICS.md) | Indian legal framework, items needing professional verification |
@@ -164,7 +165,7 @@ in non-production modes.
 
 ## 12. UI design
 
-A dark, high-contrast analyst theme with a persistent 16-item sidebar. Every page follows the same pattern:
+A dark, high-contrast analyst theme with a persistent 18-item sidebar (User Activity only for admins). Every page follows the same pattern:
 
 * **Title and one-line purpose.**
 * **Safety or interpretation note** where relevant (e.g. "an anomaly score is not a probability of attack").
@@ -177,24 +178,45 @@ cannot use are hidden, and the server enforces the role anyway.
 | # | Section | Screenshot |
 |---|---|---|
 | 1 | Overview Dashboard | ![overview](screenshots/01-overview.png) |
-| 2 | Cellular Tower Map | ![map](screenshots/02-tower-map.png) |
-| 3 | Cell Information | ![cell](screenshots/03-cell-info.png) |
-| 4 | Signal Analytics | ![signal](screenshots/04-signal-analytics.png) |
-| 5 | Frequency Monitor | ![spectrum](screenshots/05-frequency-monitor.png) |
-| 6 | RF Simulator | ![rf](screenshots/06-rf-simulator.png) |
-| 7 | Polarization Analysis | ![pol](screenshots/07-polarization.png) |
-| 8 | Encryption Center | ![crypto](screenshots/08-encryption-center.png) |
-| 9 | MITM & Security Monitor | ![security](screenshots/09-security-monitor.png) |
-| 10 | AI Anomaly Detection | ![anomaly](screenshots/10-anomaly-detection.png) |
-| 11 | Source Localization (v2) | ![localization](screenshots/16-source-localization.png) |
-| 12 | Attack & Defense Lab | ![lab](screenshots/11-attack-defense-lab.png) |
-| 13 | Digital Forensics | ![forensics](screenshots/12-forensics.png) |
-| 14 | Alert Center | ![alerts](screenshots/13-alert-center.png) |
-| 15 | Reports | ![reports](screenshots/14-reports.png) |
-| 16 | Settings & Administration | ![admin](screenshots/15-admin.png) |
+| 1b | Overview on a fresh live install (v2.1) | ![overview-live](screenshots/19-overview-live-install.png) |
+| 2 | Live Monitor (v2.1) | ![live](screenshots/17-live-monitor.png) |
+| 3 | Cellular Tower Map | ![map](screenshots/02-tower-map.png) |
+| 4 | Cell Information | ![cell](screenshots/03-cell-info.png) |
+| 5 | Signal Analytics | ![signal](screenshots/04-signal-analytics.png) |
+| 6 | Frequency Monitor | ![spectrum](screenshots/05-frequency-monitor.png) |
+| 7 | RF Simulator | ![rf](screenshots/06-rf-simulator.png) |
+| 8 | Polarization Analysis | ![pol](screenshots/07-polarization.png) |
+| 9 | Encryption Center | ![crypto](screenshots/08-encryption-center.png) |
+| 10 | MITM & Security Monitor | ![security](screenshots/09-security-monitor.png) |
+| 11 | AI Anomaly Detection | ![anomaly](screenshots/10-anomaly-detection.png) |
+| 12 | Source Localization (v2) | ![localization](screenshots/16-source-localization.png) |
+| 13 | Attack & Defense Lab | ![lab](screenshots/11-attack-defense-lab.png) |
+| 14 | Digital Forensics | ![forensics](screenshots/12-forensics.png) |
+| 15 | Alert Center | ![alerts](screenshots/13-alert-center.png) |
+| 16 | Reports | ![reports](screenshots/14-reports.png) |
+| 17 | Settings & Administration | ![admin](screenshots/15-admin.png) |
+| 18 | User Activity (v2.1, admin) | ![activity](screenshots/18-user-activity.png) |
 
 *(Map tiles are blank in the screenshots because the build environment had no access to the OpenStreetMap tile
 servers. Markers and overlays are rendered by the application.)*
+
+### 12.1 Live installation and user-activity monitoring (v2.1)
+
+A fresh install (`python -m app.setup`) holds only the administrator. Real-time data then come from registered
+receive-only sensors:
+* phones report their own modem's cell information and location;
+* SDR receivers report `rtl_power` sweeps;
+* OpenCelliD supplies reference towers.
+
+Indicator rules raise unclassified observations: unknown cell, identity conflict, 2G downgrade, RSRP jump, combined
+pattern and spectrum rise. Three or more fixed SDR sensors trigger an automatic RSS position estimate of the
+transmitter.
+
+The gateway records every signed-in request in a hash-chained activity log. The administrator sees, per user, the
+pages opened, data viewed, analyses run, files downloaded (with SHA-256), uploads, changes, sign-ins and refused
+requests, plus who is online.
+
+Full details, thresholds and verification are in [LIVE.md](LIVE.md).
 
 ## 13. Security architecture
 

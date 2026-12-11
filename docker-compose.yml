@@ -10,7 +10,8 @@
 #
 #   cp .env.example .env                                # then set real secrets
 #   docker compose up -d --build                        # http://127.0.0.1:8080 (loopback only)
-#   docker compose exec engine python -m app.seed       # first run: SIMULATED demo data + accounts
+#   docker compose exec engine python -m app.setup      # first run, LIVE install: one admin, no demo data
+#   (or) docker compose exec engine python -m app.seed  # first run, DEMO install: SIMULATED data + demo accounts
 #   docker compose --profile tls up -d                  # adds https://localhost:8443 (TLS 1.3 only)
 x-cellguard-common: &common
   CELLGUARD_ENV: ${CELLGUARD_ENV:-prod}
@@ -18,6 +19,7 @@ x-cellguard-common: &common
   CELLGUARD_GATEWAY_TOKEN: ${CELLGUARD_GATEWAY_TOKEN:?set CELLGUARD_GATEWAY_TOKEN in .env}
   CELLGUARD_EVIDENCE_DIR: /data/evidence
   CELLGUARD_KEYS_DIR: /data/keys
+  CELLGUARD_OPENCELLID_KEY: ${CELLGUARD_OPENCELLID_KEY:-}
 
 services:
   db:

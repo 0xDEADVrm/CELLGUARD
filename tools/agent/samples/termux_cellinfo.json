@@ -1,0 +1,11 @@
+[
+  {"type": "lte", "registered": true, "asu": 43, "dbm": -97, "level": 3, "timing_advance": 7,
+   "ci": 26453761, "pci": 101, "tac": 1234, "mcc": 404, "mnc": 45, "earfcn": 1850,
+   "rsrp": -97, "rsrq": -11, "rssi": -67, "rssnr": 85, "cqi": 9},
+  {"type": "lte", "registered": false, "asu": 30, "dbm": -110, "level": 2, "pci": 233, "earfcn": 1850,
+   "rsrp": -110, "rsrq": -15},
+  {"type": "nr", "registered": false, "ss_rsrp": -88, "ss_rsrq": -10, "ss_sinr": 14, "pci": 512,
+   "nrarfcn": 636666, "tac": 1234, "mcc": "404", "mnc": "45"},
+  {"type": "gsm", "registered": false, "asu": 20, "dbm": -73, "level": 3, "cid": 31337, "lac": 4242,
+   "mcc": 404, "mnc": 45}
+]

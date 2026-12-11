@@ -60,6 +60,6 @@ def run_validation(fast: bool = True, db: Session = Depends(get_db), user=Depend
 @router.get("/validation")
 def last_validation(db: Session = Depends(get_db), _=Depends(viewer)):
     s = db.get(SystemSetting, "last_validation")
-    if not s:
-        raise HTTPException(404, "validation has not been run")
-    return s.value
+    if not s:  # fresh installation: an empty state, not an error
+        return {"available": False, "detail": "The validation suite has not been run on this server yet."}
+    return {"available": True, **s.value}

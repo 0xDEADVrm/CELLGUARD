@@ -8,6 +8,7 @@ const PAGES = [
   ["/crypto", "08-encryption-center"], ["/security", "09-security-monitor"], ["/anomaly", "10-anomaly-detection"],
   ["/lab", "11-attack-defense-lab"], ["/forensics", "12-forensics"], ["/alerts", "13-alert-center"],
   ["/reports", "14-reports"], ["/admin", "15-admin"], ["/localization", "16-source-localization"],
+  ["/live", "17-live-monitor"], ["/activity", "18-user-activity"],
 ];
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });

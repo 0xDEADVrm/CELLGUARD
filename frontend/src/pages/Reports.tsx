@@ -4,7 +4,7 @@ import { useAction, useApi } from "../lib/hooks";
 import { useAuth } from "../lib/auth";
 
 interface Check { check: string; passed: boolean; tolerance: unknown; result: unknown; reference: unknown }
-interface Val { sections: Record<string, Record<string, unknown> & { checks?: Check[] }>; summary: { checks: number; passed: number; failed: string[] }; elapsed_s: number; run_at?: string; fast_mode: boolean }
+interface Val { available?: boolean; detail?: string; sections: Record<string, Record<string, unknown> & { checks?: Check[] }>; summary: { checks: number; passed: number; failed: string[] }; elapsed_s: number; run_at?: string; fast_mode: boolean }
 type Err = { n: number; mae: number; rmse: number; bias: number; max_abs: number };
 
 function ErrRow({ name, e, unit }: { name: string; e?: Err; unit: string }) {
@@ -31,7 +31,8 @@ export default function Reports() {
         <Card title="Validation suite"><p className="mb-2 text-xs text-slate-400">Re-run the accuracy checks on this server.</p>{can("analyst") && <div className="flex gap-2"><button className="btn" disabled={run.busy} onClick={() => run.run(true)}>{run.busy ? "Running…" : "Quick run"}</button><button className="btn-ghost" disabled={run.busy} onClick={() => run.run(false)}>Full run</button></div>}</Card>
       </div>
       <ErrorBox error={error || run.error} />
-      {!v ? <Loading /> : (
+      {v && v.available === false && <Note>{v.detail} {can("analyst") ? "Use “Quick run” or “Full run” above to measure accuracy on this server." : "An analyst can run it."}</Note>}
+      {!v ? <Loading /> : v.available === false ? null : (
         <>
           <Card title="Scientific validation summary" right={<><Pill tone={v.summary.failed.length ? "red" : "green"}>{v.summary.passed}/{v.summary.checks} checks passed</Pill><span className="text-xs text-slate-500">{v.fast_mode ? "quick" : "full"} run · {fmt.utc(v.run_at)} · {fmt.num(v.elapsed_s, 1)} s</span></>}>
             <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Section</th><th>Check</th><th>Result</th><th>Tolerance</th><th>Measured</th><th>Reference</th></tr></thead>

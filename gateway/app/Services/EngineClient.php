@@ -28,6 +28,9 @@ class EngineClient
         if ($auth = $request->headers->get('Authorization')) {
             $h['Authorization'] = $auth;
         }
+        if ($dev = $request->headers->get('X-Device-Token')) {
+            $h['X-Device-Token'] = $dev; // live sensors; verified (hash lookup) by the engine
+        }
 
         return $h;
     }

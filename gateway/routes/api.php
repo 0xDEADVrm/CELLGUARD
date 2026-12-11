@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AlertController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EngineProxyController;
 use App\Http\Controllers\Api\ForensicsController;
+use App\Services\EngineClient;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,6 +21,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('health', [AdminController::class, 'health']);
 Route::post('auth/login', [AuthController::class, 'login']);
+// Live sensors authenticate with their own device token (X-Device-Token); the engine verifies it.
+Route::post('live/ingest/{kind}', fn (Request $r, EngineClient $engine, string $kind) => $engine->forward($r, 'api/live/ingest/'.$kind))
+    ->where('kind', 'cells|sweeps');
 
 if (config('cellguard.env') !== 'prod') {
     // Engine OpenAPI explorer (disabled in production on both sides).
@@ -28,9 +34,11 @@ if (config('cellguard.env') !== 'prod') {
 
 Route::middleware('jwt')->group(function () {
     Route::get('auth/me', [AuthController::class, 'me']);
+    Route::post('auth/logout', [AuthController::class, 'logout']);
+    Route::post('activity/view', [ActivityController::class, 'pageView']);
     Route::get('gateway', fn () => [
         'component' => 'gateway', 'version' => config('cellguard.version'), 'framework' => 'Laravel '.app()->version(),
-        'native' => ['auth', 'admin/users', 'admin/audit', 'alerts', 'forensics (cases, notes, evidence, custody)'],
+        'native' => ['auth (login, logout)', 'admin/users', 'admin/audit', 'admin/activity (user activity monitoring)', 'alerts', 'forensics (cases, notes, evidence, custody)'],
         'engine' => ['url_configured' => (bool) config('cellguard.engine_url'), 'gateway_token' => (bool) config('cellguard.gateway_token')],
     ]);
 
@@ -60,6 +68,10 @@ Route::middleware('jwt')->group(function () {
         Route::post('users', [AdminController::class, 'createUser']);
         Route::patch('users/{id}', [AdminController::class, 'updateUser'])->whereNumber('id');
         Route::get('audit', [AdminController::class, 'audit']);
+        Route::get('activity', [ActivityController::class, 'index']);
+        Route::get('activity/summary', [ActivityController::class, 'summary']);
+        Route::get('activity/verify', [ActivityController::class, 'verify']);
+        Route::get('activity/export.csv', [ActivityController::class, 'export']);
     });
 
     // Everything else → Python engine (it re-validates the JWT and enforces RBAC per endpoint).

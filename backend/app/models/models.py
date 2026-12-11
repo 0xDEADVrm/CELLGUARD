@@ -305,3 +305,115 @@ class SystemSetting(Base):
     value: Mapped[dict] = mapped_column(JSON)
     updated_by: Mapped[str] = mapped_column(String(64))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ------------------------------------------------------------------ v2.1: user activity monitoring
+
+
+class ActivityEvent(Base):
+    """Per-user activity trail written by the gateway (page views, analyses, downloads, changes,
+    sign-in/out). Hash-chained like the audit log so deletions/edits are detectable. Holds no request
+    bodies of secrets: sensitive keys are redacted before storage (gateway ActivityLogger)."""
+    __tablename__ = "activity_event"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    timestamp_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    username: Mapped[str] = mapped_column(String(64), index=True)
+    role: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    category: Mapped[str] = mapped_column(String(16), index=True)  # view|analyze|download|modify|login|logout|denied
+    module: Mapped[str] = mapped_column(String(48))
+    action: Mapped[str] = mapped_column(String(128))
+    method: Mapped[str] = mapped_column(String(8))
+    path: Mapped[str] = mapped_column(String(255))
+    status: Mapped[int] = mapped_column(Integer)
+    duration_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    content_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[dict] = mapped_column(JSON, default=dict)
+    previous_event_hash: Mapped[str] = mapped_column(String(64))
+    event_hash: Mapped[str] = mapped_column(String(64))
+
+
+class UserPresence(Base):
+    """Last-seen state per user (updated on every authenticated request, including polls)."""
+    __tablename__ = "user_presence"
+    username: Mapped[str] = mapped_column(String(64), primary_key=True)
+    role: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    last_seen_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_page: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    last_login_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_logout_utc: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# ------------------------------------------------------------------ v2.1: live (real-time) ingestion
+
+
+class LiveDevice(Base):
+    """A registered receive-only sensor: the operator's own phone (modem cell-info + location) or an
+    SDR spectrum sensor at a fixed, surveyed position. Authenticates with a random device token of which
+    only the SHA-256 is stored."""
+    __tablename__ = "live_device"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(16))  # phone|sdr
+    token_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    token_hint: Mapped[str] = mapped_column(String(12))
+    authorization_ref: Mapped[str] = mapped_column(String(255))
+    owner: Mapped[str] = mapped_column(String(64))
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)  # fixed sensors only
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    position_precision_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    records_received: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class LiveCellObservation(Base):
+    """One modem cell-info record from a registered phone (serving or neighbour cell). Values are the
+    modem's own reports (MEASURED, uncalibrated handset); missing values stay NULL."""
+    __tablename__ = "live_cell_observation"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("live_device.id"), index=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    rat: Mapped[str] = mapped_column(String(4))
+    mcc: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    mnc: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    lac_tac: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cell_identity: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    pci: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    arfcn: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    registered: Mapped[bool] = mapped_column(Boolean, default=False)
+    rsrp: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rsrq: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sinr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rssi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    probe_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    probe_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    probe_accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    matched_cell_id: Mapped[int | None] = mapped_column(ForeignKey("cell.id"), nullable=True)
+    match_source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # reference|observed|None
+
+
+class LiveSpectrumSweep(Base):
+    """One receive-only power sweep from an SDR sensor (e.g. rtl_power). Power is uncalibrated
+    relative dB unless the device has a calibration reference."""
+    __tablename__ = "live_spectrum_sweep"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("live_device.id"), index=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    f_start_hz: Mapped[float] = mapped_column(Float)
+    f_stop_hz: Mapped[float] = mapped_column(Float)
+    bin_hz: Mapped[float] = mapped_column(Float)
+    power_db: Mapped[list] = mapped_column(JSON)  # per-bin, possibly decimated for storage
+    noise_floor_db: Mapped[float] = mapped_column(Float)
+    occupancy: Mapped[float] = mapped_column(Float)
+    peak_hz: Mapped[float] = mapped_column(Float)
+    peak_db: Mapped[float] = mapped_column(Float)
+    band_power_db: Mapped[dict] = mapped_column(JSON, default=dict)  # sub-band key -> mean power
