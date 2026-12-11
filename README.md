@@ -73,6 +73,8 @@ Full details are in [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md)
 > **New here?** Follow the step-by-step **[STARTUP_GUIDE.md](STARTUP_GUIDE.md)**
 > ([PDF](docs/CELLGUARD_Startup_Guide.pdf)). It covers Windows, macOS and Linux, Docker, a first tour and
 > troubleshooting. The full project report is [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf).
+> The explainer slides and video are in [docs/presentation/](docs/presentation/), and the whole project as one
+> download is [releases/CELLGUARD_v2.3.0.zip](releases/CELLGUARD_v2.3.0.zip).
 
 Requirements:
 * Python 3.12+ (tested with 3.13);

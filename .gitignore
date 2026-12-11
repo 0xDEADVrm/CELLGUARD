@@ -13,3 +13,5 @@ deploy/certs/
 
 # release archives (attach to GitHub releases instead)
 *.zip
+# the current full-project download is kept in releases/
+!releases/*.zip
