@@ -25,6 +25,9 @@ uvicorn app.main:app --port 8000
 `app.setup` creates the schema, one administrator and the retention policy. It refuses to run if any user already
 exists, so it can never overwrite an installation, and it refuses the passwords published with earlier versions.
 
+Step-by-step instructions for phones (permissions, Wi-Fi/HTTPS, GPS) and for importing towers are in
+[PHONE_AND_TOWERS.md](PHONE_AND_TOWERS.md).
+
 Then, as the administrator:
 1. create accounts under **Settings & Admin → Users & roles**;
 2. register sensors in **Live Monitor**;

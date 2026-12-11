@@ -8,6 +8,7 @@ OpenCelliD CSV layout so the validated importer (app.ingestion.opencellid) is re
 from __future__ import annotations
 
 import json
+import math
 import time
 import urllib.error
 import urllib.parse
@@ -17,7 +18,9 @@ from app.core.config import get_settings
 
 PAGE = 50
 MAX_PAGES = 20
-MAX_AREA_DEG2 = 0.05  # ~ 5 km × 5 km at the equator; the API also limits the box server-side
+# Each request covers at most 4 km² (e.g. 2 km × 2 km). This is CELLGUARD's own conservative cap; OpenCelliD
+# enforces its own limit too, and its error message is passed through if it refuses a box.
+MAX_AREA_M2 = 4_000_000.0
 
 
 def _get(url: str, timeout: float = 20.0) -> dict:
@@ -40,6 +43,12 @@ def to_csv_row(c: dict, fetched_at: int) -> dict:
             "updated": str(c.get("updated") or fetched_at)}
 
 
+def bbox_area_m2(lat_min: float, lon_min: float, lat_max: float, lon_max: float) -> float:
+    """Area of a latitude/longitude box on a sphere of radius 6 371 km (exact for the sphere)."""
+    r = 6_371_000.0
+    return r * r * math.radians(lon_max - lon_min) * abs(math.sin(math.radians(lat_max)) - math.sin(math.radians(lat_min)))
+
+
 def fetch_area(lat_min: float, lon_min: float, lat_max: float, lon_max: float, mcc: int | None = None,
                mnc: int | None = None, getter=None) -> tuple[list[dict], dict]:
     getter = getter or _get
@@ -48,8 +57,8 @@ def fetch_area(lat_min: float, lon_min: float, lat_max: float, lon_max: float, m
         raise PermissionError("CELLGUARD_OPENCELLID_KEY is not configured")
     if not (-90 <= lat_min < lat_max <= 90 and -180 <= lon_min < lon_max <= 180):
         raise ValueError("invalid bounding box")
-    if (lat_max - lat_min) * (lon_max - lon_min) > MAX_AREA_DEG2:
-        raise ValueError("bounding box too large: split it into areas of at most ~0.05 square degrees")
+    if bbox_area_m2(lat_min, lon_min, lat_max, lon_max) > MAX_AREA_M2:
+        raise ValueError("bounding box too large: split it into areas of at most 4 km² (e.g. 2 km × 2 km)")
     rows, pages, now = [], 0, int(time.time())
     total = None
     for page in range(MAX_PAGES):

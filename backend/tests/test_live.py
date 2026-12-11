@@ -277,3 +277,59 @@ def test_builtin_sources_created_on_first_use(client, admin_h):
         db.close()
     r = client.post("/api/spectrum/captures/synthetic", json={"preset": "clean_lte_1p4", "seed": 2}, headers=admin_h)
     assert r.status_code == 200, r.text
+
+
+def test_recorded_gps_walk_places_and_refines_cells(client, admin_h):
+    """The sample walk (test PLMN 001-01) is replayed as the agent does; a cell known only from the walk gets a
+    signal-weighted position whose stated precision covers the generator's true tower position."""
+    ag = _agent()
+    text = (ROOT / "tools" / "agent" / "samples" / "phone_walk_gps.json").read_text()
+    now = datetime.now(UTC)
+    batches = ag.replay_batches(text, now)
+    assert len(batches) == 16
+    t_first = datetime.fromisoformat(batches[0][0]["observed_at"].replace("Z", "+00:00"))
+    assert abs((now - t_first).total_seconds() - 450) < 1  # spacing kept, last capture = now
+    assert all(o.get("lat") is not None for b in batches for o in b)
+    # JSON-lines (as written by `phone --save`) parse identically
+    lines = "\n".join(json.dumps(c) for c in json.loads(text))
+    assert ag.replay_batches(lines, now) == batches
+    tok = _register(client, admin_h, "phone-walk", "phone")["token"]
+    for b in batches:
+        r = client.post("/api/live/ingest/cells", json={"observations": b}, headers={"X-Device-Token": tok})
+        assert r.status_code == 200 and r.json()["rejected"] == 0, r.text
+    db = SessionLocal()
+    try:
+        from app.models import CellSite
+        truth = {307457: (12.97359, 77.591374), 308994: (12.969972, 77.599394)}  # printed by the sample generator
+        for ci, (tl, tn) in truth.items():
+            c = db.query(Cell).filter(Cell.mcc == "001", Cell.cell_identity == ci).one()
+            s = db.get(CellSite, c.site_id)
+            err = math.hypot((s.latitude - tl) * 110_574, (s.longitude - tn) * 111_320 * math.cos(math.radians(tl)))
+            assert s.data_status == "ESTIMATED" and 300 <= s.coord_precision_m < 5000
+            assert err < s.coord_precision_m, (ci, err, s.coord_precision_m)
+            assert db.query(Measurement).filter(Measurement.cell_id == c.id, Measurement.metric == "RSRP").count() == 8
+    finally:
+        db.close()
+
+
+def test_opencellid_area_cap_and_country_filter(tmp_path):
+    import gzip
+    import subprocess
+    import sys
+    # 2 km × 2 km near Bengaluru ≈ 4 km²; spherical formula vs. flat approximation
+    dlat = 2000 / 111_195.0
+    dlon = 2000 / (111_195.0 * math.cos(math.radians(12.97)))
+    a = OA.bbox_area_m2(12.97, 77.59, 12.97 + dlat, 77.59 + dlon)
+    assert abs(a - 4e6) / 4e6 < 0.002
+    assert OA.bbox_area_m2(0, 0, 1, 1) > OA.MAX_AREA_M2
+    src = tmp_path / "001.csv.gz"
+    with gzip.open(src, "wt") as f:  # country files have no header row
+        f.write("LTE,1,1,101,307457,101,77.59129,12.97365,350,42,1,0,0,0\n")
+        f.write("LTE,1,1,101,999,7,78.5,13.9,350,4,1,0,0,0\n")
+        f.write("GSM,1,2,7,4021,,77.5941,12.971,1200,5,1,0,0,0\n")
+    dst = tmp_path / "area.csv"
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "filter_opencellid.py"), str(src), str(dst),
+                        "--center", "12.9716,77.5946", "--radius-km", "3", "--mnc", "1"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    lines = dst.read_text().splitlines()
+    assert lines[0].startswith("radio,mcc,net") and len(lines) == 2 and ",307457," in lines[1]

@@ -10,7 +10,7 @@
 
 | Layer | Tool | What it covers | Result (2026-12-11) |
 |---|---|---|---|
-| Unit & property tests | pytest (`backend/tests`) | DSP estimators, path-loss reference values, polarization identities, fading statistics, crypto KATs and fail-closed behaviour, replay window, PKI/TLS lab, detectors, rules, ML protocol, hash chains, source localization (9 tests), Argon2id, gateway-token guard, live ingestion and rules (8 tests, incl. the v2.2 fresh-install source regression) | **94 passed** (SQLite) and **94 passed** (PostgreSQL 16 + PostGIS 3) |
+| Unit & property tests | pytest (`backend/tests`) | DSP estimators, path-loss reference values, polarization identities, fading statistics, crypto KATs and fail-closed behaviour, replay window, PKI/TLS lab, detectors, rules, ML protocol, hash chains, source localization (9 tests), Argon2id, gateway-token guard, live ingestion and rules (10 tests, incl. the v2.2 fresh-install source regression and the v2.3 GPS walk) | **96 passed** (SQLite, v2.3) and **94 passed** (PostgreSQL 16 + PostGIS 3) |
 | API/integration tests | pytest + FastAPI TestClient | auth, lockout, RBAC (401/403), input validation (422), end-to-end acceptance flow, audit-chain and evidence tamper detection, importer validation, safe 404s | included above |
 | Scientific validation suite | `app/services/validation.py` (API: `POST /api/reports/validation/run`, `GET /api/reports/validation`; PDF via `/api/reports/evaluation.pdf`) | estimator error against analytical/published references | **33/33 checks pass** |
 | Laravel gateway | PHPUnit (`gateway/tests`) | 18 canonical-JSON vectors, audit/custody hashes, JWT and Argon2id generated **by Python** and checked in PHP; Python float `repr`; login/lockout/rate limit/forged, expired and wrong-issuer tokens; RBAC; alerts; user admin; audit and custody tamper detection; evidence write-once, path traversal, tamper alert; engine forwarding (JSON, multipart, binary, headers, 502); SPA traversal | **30 passed** (incl. 6 user-activity tests, v2.1) |
@@ -197,7 +197,7 @@ The rule layer and ML layer are complementary, so neither alone is adequate.
 
 ```bash
 cd backend
-python -m pytest -q                                          # 94 tests, ~35 s
+python -m pytest -q                                          # 96 tests, ~35 s
 CELLGUARD_TEST_DATABASE_URL=postgresql+psycopg://user@host/db_test python -m pytest -q   # same suite on PostGIS
 python -m scripts.validate_accuracy --out ../docs/ACCURACY_RESULTS.json   # validation + detection evaluation
 python -m scripts.cross_verify --admin-password '…'          # any install; needs engine + gateway running

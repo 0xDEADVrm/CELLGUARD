@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.3.0 — 2026-12-11
+
+### Added
+* **`docs/PHONE_AND_TOWERS.md`:** step-by-step setup of a real Android phone and tower imports.
+  * Phone setup covers Termux and Termux:API, permissions, reaching the server over Wi-Fi, HTTPS or a VPN, GPS,
+    what appears where, and how accurate it is.
+  * Tower imports cover an OpenCelliD API key, an OpenCelliD CSV file, or your own data.
+* **Tower positions from phone sightings:** a cell known only from live reports is re-positioned from its 3rd
+  located reading onwards. Its position becomes the signal-weighted centroid of those readings. The stated
+  precision is computed from their spread and GPS accuracy (300 m–5 km), and the position stays ESTIMATED.
+* **Agent:**
+  * `phone --location gps` (the default) asks for a fresh GPS fix and falls back to the network position;
+  * `phone --save` records every capture;
+  * `replay` accepts recorded walks (JSON or JSON lines) and keeps their timing;
+  * `--ca-file` trusts your own HTTPS certificate without switching verification off.
+* **Samples (test network 001-01, not loaded automatically):**
+  * `tools/agent/samples/phone_walk_gps.json`: an 8-minute walk with GPS;
+  * `samples/reference_towers_test_plmn_001-01.csv`: a reference list.
+* `tools/filter_opencellid.py` cuts an OpenCelliD country file (CSV or .gz) down to a box or radius.
+
+### Changed
+* OpenCelliD area fetch: the size limit is now computed in square metres. CELLGUARD caps each request at 4 km²;
+  the old 0.05 square degrees was about 25 km × 25 km, not 5 km × 5 km as the code comment said.
+
+### Tests
+* Engine 96 passed (adds the GPS-walk placement test and the area-cap and country-filter test).
+
+
 ## 2.2.0 — 2026-12-11
 
 ### Removed

@@ -6,12 +6,13 @@ Modes
              (termux-telephony-cellinfo) and location (termux-location) and posts them.
              Never reads IMSI, IMEI, phone number or SIM serial.
   rtl-power  RTL-SDR: runs `rtl_power` (receive-only power sweeps) and posts every sweep.
-  replay     Posts a saved file (cells JSON in either format, or an rtl_power CSV).
+  replay     Posts a saved file: a phone capture or walk saved with `phone --save` (cells + GPS),
+             a bare termux-telephony-cellinfo list, CELLGUARD-format observations, or an rtl_power CSV.
 
   export CELLGUARD_DEVICE_TOKEN=cgd_…            # shown once when the admin registers the device
   python3 cellguard_agent.py --server https://cellguard.example phone --interval 15
   python3 cellguard_agent.py --server http://127.0.0.1:8080 rtl-power -f 925M:960M:10k -i 10 -g 30
-  python3 cellguard_agent.py --server http://127.0.0.1:8080 replay samples/termux_cellinfo.json
+  python3 cellguard_agent.py --server http://127.0.0.1:8080 replay samples/phone_walk_gps.json
 
 Only use devices you own or are authorized to operate, in places where receiving is lawful.
 """
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import ssl
 import subprocess
 import sys
 import time
@@ -100,18 +102,20 @@ def local_utc_offset_minutes() -> int:
 
 
 class Client:
-    def __init__(self, server: str, token: str, insecure_http_ok: bool = False):
+    def __init__(self, server: str, token: str, insecure_http_ok: bool = False, ca_file: str | None = None):
         if not server.startswith("https://") and not insecure_http_ok and not server.startswith(("http://127.", "http://localhost")):
             raise SystemExit("refusing to send the device token over plain HTTP to a remote host (use https://)")
         self.base, self.token = server.rstrip("/"), token
+        # --ca-file: trust your own server certificate (e.g. deploy/gen_dev_cert.sh) without disabling verification
+        self.ctx = ssl.create_default_context(cafile=ca_file) if ca_file else None
 
     def post(self, path: str, payload: dict, tries: int = 5) -> dict:
         data = json.dumps(payload).encode()
         for i in range(tries):
             req = urllib.request.Request(self.base + path, data=data, method="POST", headers={
-                "Content-Type": "application/json", "X-Device-Token": self.token, "User-Agent": "cellguard-agent/2.1"})
+                "Content-Type": "application/json", "X-Device-Token": self.token, "User-Agent": "cellguard-agent/2.3"})
             try:
-                with urllib.request.urlopen(req, timeout=30) as r:
+                with urllib.request.urlopen(req, timeout=30, context=self.ctx) as r:
                     return json.loads(r.read() or b"{}")
             except urllib.error.HTTPError as e:
                 if e.code in (401, 403, 413, 422):
@@ -132,17 +136,34 @@ def _termux(cmd: list[str]):
     return json.loads(r.stdout or "null")
 
 
-def run_phone(cl: Client, interval: float, once: bool):
+def read_location(provider: str) -> dict | None:
+    """GPS fix first (needs the phone's location switched on and the Termux:API app allowed 'precise' location),
+    then the network/last-known position. Returns termux-location JSON or None."""
+    attempts = [("gps", "once"), ("network", "last")] if provider == "gps" else [(provider, "last")]
+    for prov, req in attempts:
+        try:
+            loc = _termux(["termux-location", "-p", prov, "-r", req])
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired):
+            continue
+        if isinstance(loc, dict) and loc.get("latitude") is not None:
+            return loc
+    return None
+
+
+def run_phone(cl: Client, interval: float, once: bool, provider: str = "gps", save: str | None = None):
     while True:
         try:
             cells = _termux(["termux-telephony-cellinfo"]) or []
-            try:
-                loc = _termux(["termux-location", "-p", "network", "-r", "last"])
-            except (RuntimeError, ValueError, subprocess.TimeoutExpired):
-                loc = None
+            loc = read_location(provider)
             obs = map_termux(cells, loc)
+            if save:  # one JSON capture per line; `replay` accepts the file as a recorded walk
+                with open(save, "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"captured_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                                        "cells": cells, "location": loc}) + "\n")
             r = cl.post("/api/live/ingest/cells", {"observations": obs})
-            print(f"{datetime.now(UTC):%H:%M:%S}Z sent {len(obs)} cells: accepted {r.get('accepted')} "
+            where = (f"{loc['latitude']:.5f},{loc['longitude']:.5f} ±{loc.get('accuracy') or '?'} m ({loc.get('provider')})"
+                     if loc else "NO LOCATION (cells will not be placed on the map)")
+            print(f"{datetime.now(UTC):%H:%M:%S}Z sent {len(obs)} cells at {where}: accepted {r.get('accepted')} "
                   f"indicators {r.get('indicators_raised')}")
         except (RuntimeError, ValueError, subprocess.TimeoutExpired, FileNotFoundError) as e:
             print(f"read failed: {e}", file=sys.stderr)
@@ -181,9 +202,35 @@ def run_replay(cl: Client, path: str, utc_offset_minutes: int):
         for i in range(0, len(sw), 50):
             print(cl.post("/api/live/ingest/sweeps", {"sweeps": sw[i:i + 50]}))
         return
-    data = json.loads(text)
-    obs = data["observations"] if isinstance(data, dict) else map_termux(data, None)
-    print(cl.post("/api/live/ingest/cells", {"observations": obs}))
+    for obs in replay_batches(text):
+        print(cl.post("/api/live/ingest/cells", {"observations": obs}))
+
+
+def replay_batches(text: str, now: datetime | None = None) -> list[list[dict]]:
+    """Saved phone data → one observation batch per capture. Recorded walks keep their spacing in time but are
+    shifted so the last capture is 'now' (the server accepts observations up to 7 days old)."""
+    now = now or datetime.now(UTC)
+    s = text.strip()
+    if s.startswith("{") and "\n{" in s:  # JSON lines written by `phone --save`
+        data = [json.loads(line) for line in s.splitlines() if line.strip()]
+    else:
+        data = json.loads(s)
+    if isinstance(data, dict) and "observations" in data:
+        return [data["observations"]]
+    if isinstance(data, dict) and "cells" in data:
+        data = [data]
+    if isinstance(data, list) and data and isinstance(data[0], dict) and "cells" in data[0]:
+        def ts(c):
+            v = c.get("captured_at")
+            return datetime.fromisoformat(v.replace("Z", "+00:00")) if v else None
+        last = max((t for t in map(ts, data) if t), default=None)
+        out = []
+        for c in data:
+            t = ts(c)
+            when = now - (last - t) if (t and last) else now
+            out.append(map_termux(c["cells"], c.get("location"), when.isoformat().replace("+00:00", "Z")))
+        return out
+    return [map_termux(data, None)]
 
 
 def main(argv=None):
@@ -191,10 +238,14 @@ def main(argv=None):
     ap.add_argument("--server", required=True, help="gateway base URL, e.g. https://cellguard.example")
     ap.add_argument("--token-file", help="file holding the device token (else $CELLGUARD_DEVICE_TOKEN)")
     ap.add_argument("--allow-http", action="store_true", help="permit plain HTTP to a non-local server (lab only)")
+    ap.add_argument("--ca-file", help="PEM certificate to trust for an https:// server with its own (self-signed) certificate")
     sub = ap.add_subparsers(dest="mode", required=True)
     p = sub.add_parser("phone")
     p.add_argument("--interval", type=float, default=15)
     p.add_argument("--once", action="store_true")
+    p.add_argument("--location", choices=["gps", "network", "passive"], default="gps",
+                   help="gps (default): fresh GPS fix, falling back to the network position")
+    p.add_argument("--save", help="also append every capture (cells + location) to this JSON-lines file")
     s = sub.add_parser("rtl-power")
     s.add_argument("-f", "--freq", required=True, help="start:stop:bin, e.g. 925M:960M:10k")
     s.add_argument("-i", "--interval", type=int, default=10)
@@ -208,9 +259,9 @@ def main(argv=None):
     tok = open(a.token_file).read().strip() if a.token_file else os.environ.get("CELLGUARD_DEVICE_TOKEN", "")
     if not tok:
         raise SystemExit("no device token (set CELLGUARD_DEVICE_TOKEN or --token-file)")
-    cl = Client(a.server, tok, a.allow_http)
+    cl = Client(a.server, tok, a.allow_http, a.ca_file)
     if a.mode == "phone":
-        run_phone(cl, a.interval, a.once)
+        run_phone(cl, a.interval, a.once, a.location, a.save)
     elif a.mode == "rtl-power":
         run_rtl_power(cl, a.freq, a.interval, a.gain, a.ppm, a.once)
     else:

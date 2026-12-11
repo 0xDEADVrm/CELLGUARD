@@ -21,6 +21,7 @@ is not specified for UEs and is stored without an uncertainty value.
 """
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime, timedelta
 from statistics import median
 
@@ -147,6 +148,40 @@ def _observed_cell(db: Session, o: dict, dev: LiveDevice) -> Cell | None:
     return c
 
 
+def _refine_site(db: Session, cell: Cell) -> None:
+    """Re-estimate the position of a cell that is known only from live observations.
+
+    Signal-weighted centroid of every located, registered observation of the cell (weights ∝ received power in
+    mW, so the closest readings dominate). With fewer than 3 located readings the position stays the observing
+    device's, at 5 km precision. Otherwise the stated precision is twice the weighted RMS distance of the readings
+    from the centroid plus their mean GPS accuracy, bounded to [300 m, 5 km]. A centroid is biased towards where the
+    devices were (e.g. one side of the tower along a road), so the result stays ESTIMATED.
+    """
+    site = db.get(CellSite, cell.site_id)
+    rows = db.query(LiveCellObservation.probe_lat, LiveCellObservation.probe_lon, LiveCellObservation.probe_accuracy_m,
+                    LiveCellObservation.rsrp, LiveCellObservation.rssi)\
+        .filter(LiveCellObservation.matched_cell_id == cell.id, LiveCellObservation.registered.is_(True),
+                LiveCellObservation.probe_lat.isnot(None))\
+        .order_by(LiveCellObservation.id.desc()).limit(500).all()
+    if site is None or len(rows) < 3:
+        return
+    lat0, lon0 = rows[0][0], rows[0][1]
+    kx = 111_320.0 * math.cos(math.radians(lat0))
+    pts, ws, accs = [], [], []
+    for la, lo, acc, rsrp, rssi in rows:
+        p_dbm = rsrp if rsrp is not None else (rssi if rssi is not None else -120.0)
+        pts.append(((lo - lon0) * kx, (la - lat0) * 110_574.0))
+        ws.append(10 ** (max(min(p_dbm, -40.0), -140.0) / 10.0))
+        accs.append(acc if acc is not None else 50.0)
+    w = sum(ws)
+    cx = sum(wi * x for wi, (x, _) in zip(ws, pts, strict=True)) / w
+    cy = sum(wi * y for wi, (_, y) in zip(ws, pts, strict=True)) / w
+    rms = math.sqrt(sum(wi * ((x - cx) ** 2 + (y - cy) ** 2) for wi, (x, y) in zip(ws, pts, strict=True)) / w)
+    site.latitude = round(lat0 + cy / 110_574.0, 6)
+    site.longitude = round(lon0 + cx / kx, 6)
+    site.coord_precision_m = round(min(max(2 * rms + sum(accs) / len(accs), 300.0), OBSERVED_CELL_PRECISION_M), 1)
+
+
 def _recent_alert(db: Session, detector: str, key: str, since: datetime) -> bool:
     for a in db.query(Alert).filter(Alert.detector == detector, Alert.created_at >= since).all():
         if (a.telemetry or {}).get("dedup_key") == key:
@@ -200,6 +235,8 @@ def ingest(db: Session, dev: LiveDevice, records: list[dict]) -> dict:
                     for m in ("RSRP", "RSRQ", "SINR", "RSSI") if o[m.lower()] is not None]
             if meas:
                 db.bulk_insert_mappings(Measurement, meas)
+        if how == "observed" and o["registered"] and o["lat"] is not None:
+            _refine_site(db, cell)
         if o["registered"]:
             _rules(db, dev, o, row, cell, how, newly_observed, fired)
     dev.records_received = (dev.records_received or 0) + accepted

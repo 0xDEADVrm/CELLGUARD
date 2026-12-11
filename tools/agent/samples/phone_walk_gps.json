@@ -1,0 +1,676 @@
+[
+ {
+  "captured_at": "2026-12-11T09:00:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -89,
+    "rsrq": -11,
+    "dbm": -89,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -60,
+    "rssnr": 212,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -109,
+    "rsrq": -13,
+    "dbm": -109,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971624,
+   "longitude": 77.589055,
+   "altitude": 912.0,
+   "accuracy": 11.2,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:00:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -91,
+    "rsrq": -12,
+    "dbm": -91,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -62,
+    "rssnr": 259,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -116,
+    "rsrq": -16,
+    "dbm": -116,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.97172,
+   "longitude": 77.589792,
+   "altitude": 912.0,
+   "accuracy": 9.9,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:01:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -82,
+    "rsrq": -9,
+    "dbm": -82,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -53,
+    "rssnr": 357,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -118,
+    "rsrq": -15,
+    "dbm": -118,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971793,
+   "longitude": 77.590566,
+   "altitude": 912.0,
+   "accuracy": 8.4,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:01:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -81,
+    "rsrq": -11,
+    "dbm": -81,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -52,
+    "rssnr": 329,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -113,
+    "rsrq": -14,
+    "dbm": -113,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.97194,
+   "longitude": 77.591324,
+   "altitude": 912.0,
+   "accuracy": 5.5,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:02:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -87,
+    "rsrq": -11,
+    "dbm": -87,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -58,
+    "rssnr": 198,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -106,
+    "rsrq": -13,
+    "dbm": -106,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971918,
+   "longitude": 77.591991,
+   "altitude": 912.0,
+   "accuracy": 6.2,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:02:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -91,
+    "rsrq": -10,
+    "dbm": -91,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -62,
+    "rssnr": 115,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -103,
+    "rsrq": -13,
+    "dbm": -103,
+    "level": 2
+   },
+   {
+    "type": "gsm",
+    "registered": false,
+    "dbm": -91,
+    "cid": 4021,
+    "lac": 7,
+    "mcc": 1,
+    "mnc": 1
+   }
+  ],
+  "location": {
+   "latitude": 12.971959,
+   "longitude": 77.592745,
+   "altitude": 912.0,
+   "accuracy": 11.8,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:03:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -93,
+    "rsrq": -10,
+    "dbm": -93,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -64,
+    "rssnr": 152,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -106,
+    "rsrq": -14,
+    "dbm": -106,
+    "level": 2
+   },
+   {
+    "type": "gsm",
+    "registered": false,
+    "dbm": -91,
+    "cid": 4021,
+    "lac": 7,
+    "mcc": 1,
+    "mnc": 1
+   }
+  ],
+  "location": {
+   "latitude": 12.971953,
+   "longitude": 77.59347,
+   "altitude": 912.0,
+   "accuracy": 5.6,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:03:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -93,
+    "rsrq": -13,
+    "dbm": -93,
+    "level": 3,
+    "ci": 307457,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -64,
+    "rssnr": 148,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -107,
+    "rsrq": -14,
+    "dbm": -107,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971874,
+   "longitude": 77.594171,
+   "altitude": 912.0,
+   "accuracy": 6.7,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:04:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -97,
+    "rsrq": -12,
+    "dbm": -97,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -68,
+    "rssnr": 55,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -103,
+    "rsrq": -12,
+    "dbm": -103,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971702,
+   "longitude": 77.595006,
+   "altitude": 912.0,
+   "accuracy": 6.3,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:04:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -97,
+    "rsrq": -12,
+    "dbm": -97,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -68,
+    "rssnr": 70,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -104,
+    "rsrq": -15,
+    "dbm": -104,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971671,
+   "longitude": 77.595753,
+   "altitude": 912.0,
+   "accuracy": 7.8,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:05:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -96,
+    "rsrq": -11,
+    "dbm": -96,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -67,
+    "rssnr": 74,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -105,
+    "rsrq": -13,
+    "dbm": -105,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971531,
+   "longitude": 77.596437,
+   "altitude": 912.0,
+   "accuracy": 8.0,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:05:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -89,
+    "rsrq": -10,
+    "dbm": -89,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -60,
+    "rssnr": 162,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -105,
+    "rsrq": -11,
+    "dbm": -105,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.97136,
+   "longitude": 77.597224,
+   "altitude": 912.0,
+   "accuracy": 8.2,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:06:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -90,
+    "rsrq": -10,
+    "dbm": -90,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -61,
+    "rssnr": 156,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -105,
+    "rsrq": -16,
+    "dbm": -105,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971348,
+   "longitude": 77.597996,
+   "altitude": 912.0,
+   "accuracy": 6.2,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:06:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -83,
+    "rsrq": -11,
+    "dbm": -83,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -54,
+    "rssnr": 289,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -112,
+    "rsrq": -13,
+    "dbm": -112,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971254,
+   "longitude": 77.598647,
+   "altitude": 912.0,
+   "accuracy": 10.4,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:07:00Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -88,
+    "rsrq": -12,
+    "dbm": -88,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -59,
+    "rssnr": 238,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -110,
+    "rsrq": -13,
+    "dbm": -110,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971267,
+   "longitude": 77.599437,
+   "altitude": 912.0,
+   "accuracy": 5.4,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ },
+ {
+  "captured_at": "2026-12-11T09:07:30Z",
+  "cells": [
+   {
+    "type": "lte",
+    "registered": true,
+    "pci": 233,
+    "earfcn": 1850,
+    "rsrp": -82,
+    "rsrq": -9,
+    "dbm": -82,
+    "level": 3,
+    "ci": 308994,
+    "tac": 101,
+    "mcc": 1,
+    "mnc": 1,
+    "rssi": -53,
+    "rssnr": 294,
+    "timing_advance": 3
+   },
+   {
+    "type": "lte",
+    "registered": false,
+    "pci": 101,
+    "earfcn": 1850,
+    "rsrp": -111,
+    "rsrq": -13,
+    "dbm": -111,
+    "level": 2
+   }
+  ],
+  "location": {
+   "latitude": 12.971291,
+   "longitude": 77.600151,
+   "altitude": 912.0,
+   "accuracy": 12.0,
+   "bearing": 90.0,
+   "speed": 1.3,
+   "provider": "gps"
+  }
+ }
+]

@@ -1,4 +1,4 @@
-# CELLGUARD v2.2 — Startup Guide
+# CELLGUARD v2.3 — Startup Guide
 
 This guide takes you from a fresh computer to a running CELLGUARD dashboard, step by step. You can set it up in two
 ways:
@@ -166,18 +166,29 @@ automatically.
 1. **Live Monitor → Register sensor:** give it a name, kind (`phone` or `sdr`) and authorization reference
    (an SDR also needs its surveyed latitude and longitude). Copy the **device token**: it is shown only once.
 2. **On the sensor:** copy `tools/agent/cellguard_agent.py` there and run it:
-   * **Android phone:** install Termux and the Termux:API app, then run `pkg install python termux-api`, then
+   * **Android phone:** install Termux and the Termux:API app (both from F-Droid), run
+     `pkg install python termux-api`, give Termux:API the **precise location** and **phone** permissions, then
      `export CELLGUARD_DEVICE_TOKEN=cgd_…` and
-     `python cellguard_agent.py --server https://your-server phone --interval 15`.
+     `python cellguard_agent.py --server https://your-server phone --interval 15 --location gps`.
+     The full walkthrough, including how to reach the computer from the phone over Wi-Fi, is in
+     [docs/PHONE_AND_TOWERS.md](docs/PHONE_AND_TOWERS.md).
    * **PC with an RTL-SDR:** install `rtl-sdr`, then run
      `python cellguard_agent.py --server https://your-server rtl-power -f 925M:960M:10k -i 10 -g 30`.
 
    Within seconds the sensor shows as online in **Live Monitor**.
-3. **Optional:** put your OpenCelliD key in `CELLGUARD_OPENCELLID_KEY` (engine environment), restart the engine,
-   and use **Live Monitor → Fetch area** to load reference towers. The unknown-cell rule needs them.
+3. **Load reference towers** (recommended; the unknown-cell rule needs them), either:
+   * put your OpenCelliD key in `CELLGUARD_OPENCELLID_KEY` (engine environment), restart the engine, and use
+     **Live Monitor → Fetch area** (up to 4 km² per request); or
+   * cut a country CSV from opencellid.org down to your area with `python tools/filter_opencellid.py …` and import
+     it under **Settings & Admin → Data sources → Import OpenCelliD CSV**.
+
+   To try everything without a phone, import `samples/reference_towers_test_plmn_001-01.csv` and replay
+   `tools/agent/samples/phone_walk_gps.json` (test network 001-01; see `samples/README.md`). The towers then
+   appear on the Cellular Tower Map.
 4. **User Activity (admin):** see what each user opened, analysed and downloaded.
 
-Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md).
+Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md); phones and tower imports step by step in
+[docs/PHONE_AND_TOWERS.md](docs/PHONE_AND_TOWERS.md).
 
 ---
 
@@ -250,7 +261,7 @@ docker compose down -v                # stop AND delete all data
 ## 5. Check that everything works
 
 ```bash
-# Python engine tests (94)
+# Python engine tests (96)
 cd backend && python -m pytest -q
 
 # Scientific accuracy suite (33 checks, ~40 s)
@@ -266,7 +277,7 @@ cd ../backend && python -m scripts.cross_verify --admin-password 'your-admin-pas
 python -m scripts.live_check --admin-password 'your-admin-password'
 ```
 
-Expected: `94 passed`, `33/33 checks passed`, `30 passed`, `21/21 interoperability checks passed`,
+Expected: `96 passed`, `33/33 checks passed`, `30 passed`, `21/21 interoperability checks passed`,
 `22/22 live-installation checks passed`. Run `live_check` only on a throw-away live install, because it adds test
 accounts and sensors.
 
@@ -296,7 +307,7 @@ accounts and sensors.
 | Document | What it covers |
 |---|---|
 | `README.md` | overview and measured accuracy |
-| `docs/CELLGUARD_Project_Report.pdf` | the full 57-page project report |
+| `docs/CELLGUARD_Project_Report.pdf` | the full 60-page project report |
 | `docs/GATEWAY.md` | how Laravel and Python work together |
 | `docs/MODULES.md` | the science behind every module, including source localization |
 | `docs/SECURITY.md` | hardening checklist before any real deployment |

@@ -1,6 +1,6 @@
 # CELLGUARD
 
-**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.2.0)
+**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.3.0)
 
 CELLGUARD is a research and education platform that brings together:
 
@@ -54,7 +54,7 @@ browser ──▶ nginx (SPA + /api) ──FastCGI──▶ Laravel gateway ─�
 
 | Area | Result |
 |---|---|
-| Automated tests | Python **94/94** (SQLite and PostgreSQL), Laravel **30/30**. On a fresh install with no demo data: gateway↔engine interoperability **21/21**, live-installation check **22/22**, Playwright E2E of all 18 sections through the gateway. |
+| Automated tests | Python **96/96** (SQLite; 94/94 also on PostgreSQL in v2.2), Laravel **30/30**. On a fresh install with no demo data: gateway↔engine interoperability **21/21**, live-installation check **22/22**, Playwright E2E of all 18 sections through the gateway. |
 | Scientific validation | **33/33 checks pass** against analytical and published references |
 | **Source localization: solver** | Monte-Carlo RMSE **8.09 m** vs Cramér–Rao bound **8.15 m** (efficiency 0.99). The 95% ellipse contains the truth in **94.7%** of trials. |
 | **Source localization: end-to-end from IQ** (3 towers, simulated) | Flat channel: median **8.5 m**, RMSE 11.1 m, 95% coverage 0.93. ITU Vehicular-A multipath: median **38.7 m**, RMSE 46 m, coverage 0.97. |
@@ -140,7 +140,7 @@ explorer is disabled. Read [docs/SECURITY.md](docs/SECURITY.md) before any real 
 
 ```bash
 cd backend
-python -m pytest -q                                   # 94 tests (engine)
+python -m pytest -q                                   # 96 tests (engine)
 CELLGUARD_TEST_DATABASE_URL=postgresql+psycopg://user@host/cellguard_test python -m pytest -q
 python -m scripts.validate_accuracy --out ../docs/ACCURACY_RESULTS.json      # 33 scientific checks
 python -m scripts.cross_verify --admin-password '…'                      # gateway↔engine interop (adds a temporary account)
@@ -181,10 +181,11 @@ cd ../frontend && npx tsc -p tsconfig.json && CELLGUARD_ADMIN_PASSWORD=… npm r
 | Document | Content |
 |---|---|
 | [STARTUP_GUIDE.md](STARTUP_GUIDE.md) / [PDF](docs/CELLGUARD_Startup_Guide.pdf) | installation and first run, step by step, with troubleshooting |
-| [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf) | everything below in one 57-page PDF |
+| [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf) | everything below in one 60-page PDF |
 | [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | full project report: problem, objectives, scope, background, UI, limitations, future work, references |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | gateway + engine architecture, data flows, technology rationale, folder structure, phases |
 | [docs/LIVE.md](docs/LIVE.md) | fresh live installation, sensors and agent, live detection rules, user-activity monitoring |
+| [docs/PHONE_AND_TOWERS.md](docs/PHONE_AND_TOWERS.md) | connect a real Android phone (GPS + cell info), import towers from OpenCelliD, try it with the samples |
 | [docs/GATEWAY.md](docs/GATEWAY.md) | Laravel gateway: responsibilities, route ownership, cross-language compatibility, operations |
 | [docs/MODULES.md](docs/MODULES.md) | per-module science, algorithms, assumptions, validation, limitations (incl. source localization) |
 | [docs/API.md](docs/API.md) | REST reference with minimum role per endpoint (generated from code) |
@@ -192,7 +193,7 @@ cd ../frontend && npx tsc -p tsconfig.json && CELLGUARD_ADMIN_PASSWORD=… npm r
 | [docs/SECURITY.md](docs/SECURITY.md) | threat model, controls, RBAC, hardening checklist |
 | [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md) | methodology and all measured results |
 | [docs/LEGAL_AND_ETHICS.md](docs/LEGAL_AND_ETHICS.md) | Indian legal framework and items needing professional review |
-| [CHANGELOG.md](CHANGELOG.md) | what changed in v2.0, v2.1 and v2.2 |
+| [CHANGELOG.md](CHANGELOG.md) | what changed in each version |
 
 ## Licence & data
 

@@ -1,11 +1,12 @@
 # CELLGUARD — Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform
 
-**Project report, version 2.2.0 (11 December 2026)**
+**Project report, version 2.3.0 (11 December 2026)**
 
 | Companion document | Content |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | architecture, technology, DFDs, folder structure, phase mapping |
 | [LIVE.md](LIVE.md) | v2.1: fresh live installation, receive-only sensors and agent, live rules, user-activity monitoring |
+| [PHONE_AND_TOWERS.md](PHONE_AND_TOWERS.md) | v2.3: connecting a real Android phone (GPS + cell info), importing towers, sample walk |
 | [GATEWAY.md](GATEWAY.md) | Laravel gateway: responsibilities, request flow, cross-language contracts, operations |
 | [MODULES.md](MODULES.md) | science, algorithms, inputs, assumptions, validation and limitations of all modules, incl. source localization |
 | [DATABASE.md](DATABASE.md) | schema and ER diagram (generated from code) |
@@ -213,6 +214,18 @@ whose results are generated on request and labelled SIMULATED. The automated tes
 test-only passwords. Removing the seeder exposed one defect, which is now fixed: signal-capture generation and IQ
 upload assumed that the seeder had created their source records. These records are now created on first use, and a
 regression test covers this.
+
+### 12.0a Real phones and tower positions (v2.3)
+
+A phone cannot measure where a tower is; it only reports the serving cell and its own GPS position. CELLGUARD places
+a cell that is not in the reference list at the signal-weighted centroid of the located readings in which it was the
+serving cell. Weights are proportional to the received power in milliwatts, so the strongest (usually closest)
+readings dominate. The stated precision is twice the weighted RMS spread plus the mean GPS accuracy, bounded to
+300 m–5 km. The estimate is biased towards the observer's route, so it stays ESTIMATED.
+
+On the bundled simulated walk (16 captures, 3GPP TR 36.942 path loss, 3 dB shadowing), the errors were 193 m and
+151 m, both inside the stated 300 m. Reference towers come from OpenCelliD (API, 4 km² per request, or a country CSV
+cut down with `tools/filter_opencellid.py`).
 
 ### 12.1 Live installation and user-activity monitoring (v2.1)
 
