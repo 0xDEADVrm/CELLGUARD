@@ -22,6 +22,9 @@ from app.core.db import SessionLocal, init_db
 from app.core.security import hash_password
 from app.models import SystemSetting, User
 
+# Passwords that appeared in earlier public versions of this project: never accept them.
+PUBLISHED = {"CellGuard!Admin2026", "CellGuard!Demo2026"}
+
 RETENTION = {"alerts_days": 365, "measurements_days": 180, "audit_days": 2555, "activity_days": 365,
              "evidence": "retain until case closed + legal hold review"}
 
@@ -63,8 +66,8 @@ def main():
     ap.add_argument("--admin", default="admin")
     a = ap.parse_args()
     env_pw = os.environ.get("CELLGUARD_ADMIN_PASSWORD")
-    if env_pw == "CellGuard!Admin2026":
-        raise SystemExit("refusing the published demo password; choose your own")
+    if env_pw in PUBLISHED:
+        raise SystemExit("refusing a formerly published default password; choose your own")
     r = setup(a.admin, _password(env_pw))
     print(f"CELLGUARD fresh install ready: administrator '{r['admin']}' created, no demo data ({r['database']}).")
     print("Next: start the engine + gateway, sign in, create users, register sensors in Live Monitor.")

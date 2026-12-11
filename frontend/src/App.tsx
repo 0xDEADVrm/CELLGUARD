@@ -71,12 +71,11 @@ function PageBeacon() {
 }
 
 function DataBanner() {
-  const { data } = useApi<{ installation?: { mode: string; demo_data: boolean }; environments: string[] }>("/api/overview");
+  const { data } = useApi<{ environments: string[] }>("/api/overview");
   if (!data) return <span />;
-  const demo = data.installation?.demo_data;
   return (
     <div className="hidden text-xs text-slate-500 md:block">
-      {demo ? <span className="mr-2 rounded bg-fuchsia-950 px-1.5 py-0.5 text-fuchsia-200">DEMO DATA</span> : <span className="mr-2 rounded bg-emerald-950 px-1.5 py-0.5 text-emerald-200">LIVE INSTALL</span>}
+      <span className="mr-2 rounded bg-emerald-950 px-1.5 py-0.5 text-emerald-200">LIVE INSTALL</span>
       {data.environments.join(" · ")}
     </div>
   );
@@ -92,7 +91,7 @@ export default function App() {
       <aside className={`${open ? "block" : "hidden"} fixed inset-y-0 z-[1000] w-64 shrink-0 overflow-y-auto border-r border-slate-800 bg-slate-950 md:static md:block`}>
         <div className="flex items-center gap-2 px-4 py-4">
           <img src="/shield.svg" className="h-7 w-7" alt="" />
-          <div><div className="font-bold tracking-wider text-slate-50">CELLGUARD</div><div className="text-[10px] text-slate-500">v2.1 · research platform</div></div>
+          <div><div className="font-bold tracking-wider text-slate-50">CELLGUARD</div><div className="text-[10px] text-slate-500">v2.2 · research platform</div></div>
         </div>
         <nav className="space-y-0.5 px-2 pb-4">
           {NAV.filter(([, , , adminOnly]) => !adminOnly || can("admin")).map(([to, label, icon], i) => (

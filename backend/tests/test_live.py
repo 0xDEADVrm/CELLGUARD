@@ -252,4 +252,28 @@ def test_fresh_setup_creates_only_admin(tmp_path, monkeypatch):
     env["CELLGUARD_ADMIN_PASSWORD"] = "CellGuard!Admin2026"
     env["CELLGUARD_DATABASE_URL"] = f"sqlite:///{tmp_path}/other.db"
     r3 = subprocess.run([sys.executable, "-m", "app.setup"], cwd=root, env=env, capture_output=True, text=True)
-    assert r3.returncode != 0 and "demo password" in r3.stderr
+    assert r3.returncode != 0 and "published" in r3.stderr
+
+
+def test_builtin_sources_created_on_first_use(client, admin_h):
+    """A fresh install has no data sources: uploads and synthetic captures must create their own (regression)."""
+    import numpy as np
+
+    from app.core.db import SessionLocal
+    from app.models import NetworkSource
+    from app.services.sources import builtin_source
+
+    iq = (np.exp(2j * np.pi * 0.1 * np.arange(4096)) + 0.01).astype("<c8").tobytes()
+    r = client.post("/api/spectrum/captures/upload", headers=admin_h, files={"file": ("rx.cf32", iq)},
+                    data={"sample_rate_hz": "1920000", "center_frequency_hz": "1842500000", "receiver": "test SDR",
+                          "authorization_ref": "LAB-AUTH-TEST"})
+    assert r.status_code == 200, r.text
+    db = SessionLocal()
+    try:
+        lab = db.query(NetworkSource).filter(NetworkSource.source_type == "lab").all()
+        assert len(lab) == 1
+        assert builtin_source(db, "lab").id == lab[0].id  # idempotent
+    finally:
+        db.close()
+    r = client.post("/api/spectrum/captures/synthetic", json={"preset": "clean_lte_1p4", "seed": 2}, headers=admin_h)
+    assert r.status_code == 200, r.text

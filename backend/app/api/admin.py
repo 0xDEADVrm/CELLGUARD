@@ -45,7 +45,7 @@ def overview(db: Session = Depends(get_db), _=Depends(viewer)):
     from app.live.devices import device_dict
     st = db.get(SystemSetting, "installation")
     has_syn = any(s.source_type == "synthetic" for s in srcs)
-    inst = st.value if st else {"mode": "demo" if has_syn else "live", "demo_data": has_syn}
+    inst = st.value if st else {"mode": "live", "demo_data": False}
     devs = db.query(LiveDevice).all()
     live = {"devices": len(devs), "online": sum(1 for d in devs if device_dict(d, now)["online"]),
             "observations": db.query(LiveCellObservation).count(), "sweeps": db.query(LiveSpectrumSweep).count()}
@@ -55,7 +55,7 @@ def overview(db: Session = Depends(get_db), _=Depends(viewer)):
     if devs:
         envs.append(f"Live receive-only sensors ({live['online']}/{live['devices']} online)")
     if has_syn:
-        envs.append("Digital twin (SIMULATED, test PLMN 001-01)")
+        envs.append("Synthetic generator (SIMULATED results produced on request)")
     envs.append("Isolated security lab (loopback + in-process toy services)")
     return {
         "sources": [{"name": s.name, "type": s.source_type, "trust_level": s.trust_level, "last_sync": iso(s.last_sync),

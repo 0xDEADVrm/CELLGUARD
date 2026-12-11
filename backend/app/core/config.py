@@ -34,7 +34,7 @@ class Settings(BaseSettings):
 
     env: str = "dev"  # dev | test | prod
     app_name: str = "CELLGUARD"
-    version: str = "2.1.0"
+    version: str = "2.2.0"
 
     # Database: SQLite for zero-config local runs, PostgreSQL/PostGIS in docker-compose.
     database_url: str = f"sqlite:///{BASE_DIR / 'data' / 'cellguard.db'}"
@@ -46,11 +46,6 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 60
-
-    # Seeded accounts. In dev these default to documented demo passwords; in prod
-    # they MUST be provided or startup fails.
-    admin_password: str = ""
-    demo_password: str = ""
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_upload_mb: int = 50
@@ -78,12 +73,6 @@ class Settings(BaseSettings):
             object.__setattr__(self, "jwt_secret", _dev_shared_secret(self.keys_dir / "jwt_secret"))
         elif self.env == "prod" and len(self.jwt_secret) < 32:
             raise RuntimeError("CELLGUARD_JWT_SECRET must be at least 32 characters in production")
-        if self.env == "prod" and (not self.admin_password or len(self.admin_password) < 12):
-            raise RuntimeError("CELLGUARD_ADMIN_PASSWORD (>=12 chars) must be set in production")
-        if not self.admin_password:
-            object.__setattr__(self, "admin_password", "CellGuard!Admin2026")
-        if not self.demo_password:
-            object.__setattr__(self, "demo_password", "CellGuard!Demo2026")
 
 
 @lru_cache

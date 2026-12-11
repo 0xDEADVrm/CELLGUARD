@@ -1,6 +1,6 @@
 # CELLGUARD — Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform
 
-**Project report, version 2.1.0 (11 December 2026)**
+**Project report, version 2.2.0 (11 December 2026)**
 
 | Companion document | Content |
 |---|---|
@@ -178,7 +178,7 @@ cannot use are hidden, and the server enforces the role anyway.
 | # | Section | Screenshot |
 |---|---|---|
 | 1 | Overview Dashboard | ![overview](screenshots/01-overview.png) |
-| 1b | Overview on a fresh live install (v2.1) | ![overview-live](screenshots/19-overview-live-install.png) |
+| 1b | Overview right after `app.setup` (empty install) | ![overview-live](screenshots/19-overview-live-install.png) |
 | 2 | Live Monitor (v2.1) | ![live](screenshots/17-live-monitor.png) |
 | 3 | Cellular Tower Map | ![map](screenshots/02-tower-map.png) |
 | 4 | Cell Information | ![cell](screenshots/03-cell-info.png) |
@@ -197,8 +197,22 @@ cannot use are hidden, and the server enforces the role anyway.
 | 17 | Settings & Administration | ![admin](screenshots/15-admin.png) |
 | 18 | User Activity (v2.1, admin) | ![activity](screenshots/18-user-activity.png) |
 
-*(Map tiles are blank in the screenshots because the build environment had no access to the OpenStreetMap tile
-servers. Markers and overlays are rendered by the application.)*
+*(All screenshots come from a live v2.2 install with no demo data. Screenshot 1b was taken right after
+`python -m app.setup`. The others were taken after `scripts/live_check.py` had registered test sensors and users, and
+the administrator had run the validation suite, the anomaly evaluation, the 12 lab scenarios and two synthetic
+captures. The tower map is empty because no reference towers were imported and the sample phone report carried no
+location fix. Map tiles would be blank anyway, because the build environment had no access to the OpenStreetMap tile
+servers.)*
+
+### 12.0 No demo data (v2.2)
+
+Version 2.2 removed the demo installation entirely: the seeder, the demo accounts and their published passwords,
+the pre-loaded digital-twin towers, measurements, captures, cases and lab runs. `python -m app.setup` is the only
+way to install, and it creates an empty database with one administrator. Simulators and benchmarks remain as tools
+whose results are generated on request and labelled SIMULATED. The automated tests use their own fixtures with
+test-only passwords. Removing the seeder exposed one defect, which is now fixed: signal-capture generation and IQ
+upload assumed that the seeder had created their source records. These records are now created on first use, and a
+regression test covers this.
 
 ### 12.1 Live installation and user-activity monitoring (v2.1)
 
@@ -258,7 +272,7 @@ that need professional verification before any real-world use.
 5. **Empirical propagation models** are median predictions, with no terrain or ray tracing.
 6. **Crowdsourced tower positions** are estimates; the MNC leading-zero ambiguity remains in the OpenCelliD format.
 7. **SQLite mode** has no DB-level append-only enforcement (application hash chains still detect tampering). Use
-   PostgreSQL for anything beyond a demo.
+   PostgreSQL for anything beyond a single-user trial.
 8. The **rate limiter** is in-process, and the **JWT is stored in `sessionStorage`**. See SECURITY.md for production
    alternatives.
 9. The signing key is file-based, and **time comes from the host clock**.

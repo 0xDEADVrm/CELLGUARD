@@ -11,8 +11,9 @@ from app.core.audit import audit
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.timeutil import iso, utcnow
-from app.models import AnalysisRun, NetworkSource, SignalCapture
+from app.models import AnalysisRun, SignalCapture
 from app.services.alerts import create_alert
+from app.services.sources import builtin_source
 from app.signal import spectrum as S
 from app.signal import waveforms as WF
 
@@ -76,7 +77,7 @@ def synth(body: SynthIn, db: Session = Depends(get_db), user=Depends(analyst)):
     if body.preset not in WF.PRESETS:
         raise HTTPException(422, "unknown preset")
     x, truth = WF.generate(WF.preset(body.preset, body.seed))
-    src = db.query(NetworkSource).filter(NetworkSource.source_type == "synthetic").first()
+    src = builtin_source(db, "synthetic")
     cap = _store(db, x, f"synthetic:{body.preset}#{body.seed}", truth["sample_rate_hz"], truth["center_frequency_hz"],
                  truth["sample_rate_hz"], "software generator (no receiver)", "SIMULATED", truth, src.id)
     audit(db, user.username, "create_capture", "signal_capture", cap.id, detail={"preset": body.preset})
@@ -98,7 +99,7 @@ async def upload(file: UploadFile = File(...), sample_rate_hz: float = Form(...,
     x = np.frombuffer(raw, dtype="<c8")
     if not np.all(np.isfinite(x)):
         raise HTTPException(422, "non-finite samples")
-    src = db.query(NetworkSource).filter(NetworkSource.name == "Authorized lab recordings").first()
+    src = builtin_source(db, "lab")
     cap = _store(db, x, file.filename or "upload.cf32", sample_rate_hz, center_frequency_hz, sample_rate_hz,
                  receiver, "VERIFIED_SOURCE" if calibration_date else "DERIVED", {}, src.id, gain_db, calibration_date)
     audit(db, user.username, "upload_capture", "signal_capture", cap.id, detail={"authorization_ref": authorization_ref,

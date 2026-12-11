@@ -14,7 +14,7 @@ test("login and visit every dashboard section without errors", async ({ page }) 
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto("/");
   await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password").fill(process.env.CELLGUARD_ADMIN_PASSWORD ?? "CellGuard!Admin2026");
+  await page.getByLabel("Password").fill(process.env.CELLGUARD_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page.getByText(/sign out/i)).toBeVisible();
   for (const [path] of PAGES) {

@@ -1,6 +1,6 @@
 # CELLGUARD
 
-**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.1.0)
+**Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform** (v2.2.0)
 
 CELLGUARD is a research and education platform that brings together:
 
@@ -28,12 +28,14 @@ CELLGUARD is a research and education platform that brings together:
 
 It forwards scientific work to the private **Python engine** (FastAPI + NumPy/SciPy/scikit-learn). The engine keeps the validated accuracy. The React dashboard has 18 sections and talks only to the gateway.
 
-> **Two ways to install.** `python -m app.setup` gives a **fresh live installation**: only your administrator, no demo
-> data, with real-time data from sensors you register (see [docs/LIVE.md](docs/LIVE.md)). `python -m app.seed --reset`
-> gives the **demo installation** with the simulated digital twin. The header always shows which one you are using.
+> **Live installation only (v2.2).** `python -m app.setup` creates an empty database with only your administrator:
+> no demo accounts, no demo towers, no demo cases. Everything you see afterwards comes from sensors you register,
+> reference data you import, or analyses you run (see [docs/LIVE.md](docs/LIVE.md)). The simulators and validation
+> benchmarks (RF, polarization, lab scenarios, localization study) still generate clearly labelled SIMULATED results
+> on request; they are tools, not pre-loaded data.
 >
-> **Safety by construction.** All bundled demo data are SIMULATED (3GPP test network 001-01, fictitious sites). CELLGUARD
-> cannot transmit, jam, spoof, run a rogue base station, intercept traffic or handle real subscriber identifiers.
+> **Safety by construction.** CELLGUARD cannot transmit, jam, spoof, run a rogue base station, intercept traffic or
+> handle real subscriber identifiers.
 >
 > Source localization estimates where a **transmitter** (a rogue base station, jammer or unauthorized emitter) is,
 > with a stated uncertainty. It uses receive-only tower measurements. It does **not** identify or track a person or
@@ -52,7 +54,7 @@ browser ──▶ nginx (SPA + /api) ──FastCGI──▶ Laravel gateway ─�
 
 | Area | Result |
 |---|---|
-| Automated tests | Python **86/86**, Laravel **24/24**. Live gateway↔engine interoperability: **15/15** on SQLite, PostgreSQL and nginx + PHP-FPM in prod mode. Playwright E2E of all 16 sections passes through the gateway. |
+| Automated tests | Python **94/94** (SQLite and PostgreSQL), Laravel **30/30**. On a fresh install with no demo data: gateway↔engine interoperability **21/21**, live-installation check **22/22**, Playwright E2E of all 18 sections through the gateway. |
 | Scientific validation | **33/33 checks pass** against analytical and published references |
 | **Source localization: solver** | Monte-Carlo RMSE **8.09 m** vs Cramér–Rao bound **8.15 m** (efficiency 0.99). The 95% ellipse contains the truth in **94.7%** of trials. |
 | **Source localization: end-to-end from IQ** (3 towers, simulated) | Flat channel: median **8.5 m**, RMSE 11.1 m, 95% coverage 0.93. ITU Vehicular-A multipath: median **38.7 m**, RMSE 46 m, coverage 0.97. |
@@ -82,9 +84,7 @@ Requirements:
 cd backend
 python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-python -m app.seed --reset                            # DEMO: ~25 s: users, digital twin, 72 h data, models, demo case
-#   or, for a fresh LIVE installation without any demo data:
-#   python -m app.setup --admin admin                 # prompts for the admin password; see docs/LIVE.md
+python -m app.setup --admin admin                     # first run only: empty database + ONE admin (prompts for a password ≥ 12 chars)
 uvicorn app.main:app --port 8000
 
 # 2. Laravel gateway (second terminal)
@@ -115,25 +115,19 @@ processes' environments. Docker does this for you.
 The administrator reviews every user's pages, views, analyses, downloads (with SHA-256), uploads, changes and
 sign-ins under **User Activity**.
 
-### Demo accounts (demo installation only; change before any shared use)
+### Accounts
 
-| User | Password | Role |
-|---|---|---|
-| `admin` | `CellGuard!Admin2026` | admin |
-| `investigator` | `CellGuard!Demo2026` | investigator |
-| `analyst` | `CellGuard!Demo2026` | analyst |
-| `viewer` | `CellGuard!Demo2026` | viewer |
-
-Override the passwords with `CELLGUARD_ADMIN_PASSWORD` / `CELLGUARD_DEMO_PASSWORD` before seeding. Passwords are
-stored as Argon2id hashes that both PHP and Python verify. v1.0 scrypt hashes are upgraded automatically at the next
-login.
+There are no built-in accounts. `app.setup` creates the one administrator you name, with the password you choose;
+the administrator then creates every other user (viewer, analyst, investigator, admin) under **Settings & Admin**.
+Passwords are stored as Argon2id hashes that both PHP and Python verify. The passwords published with earlier
+versions (`CellGuard!Admin2026`, `CellGuard!Demo2026`) are refused by `app.setup`.
 
 ## Deployment (Docker, PostgreSQL + PostGIS, TLS 1.3)
 
 ```bash
-cp .env.example .env              # set every secret (JWT ≥ 32 chars, gateway token, APP key, passwords ≥ 12 chars)
+cp .env.example .env              # set every secret (JWT ≥ 32 chars, gateway token, APP key)
 docker compose up -d --build      # db + engine (internal only) + gateway (PHP-FPM) + edge nginx on 127.0.0.1:8080
-docker compose exec engine python -m app.seed   # load the SIMULATED demo data (first run)
+docker compose exec engine python -m app.setup --admin admin   # first run only: one admin, prompts for the password
 sh deploy/gen_dev_cert.sh         # self-signed cert for local testing only
 docker compose --profile tls up -d              # nginx on https://localhost:8443, TLS 1.3 only
 ```
@@ -146,24 +140,24 @@ explorer is disabled. Read [docs/SECURITY.md](docs/SECURITY.md) before any real 
 
 ```bash
 cd backend
-python -m pytest -q                                   # 93 tests (engine)
+python -m pytest -q                                   # 94 tests (engine)
 CELLGUARD_TEST_DATABASE_URL=postgresql+psycopg://user@host/cellguard_test python -m pytest -q
 python -m scripts.validate_accuracy --out ../docs/ACCURACY_RESULTS.json      # 33 scientific checks
-python -m scripts.cross_verify --gateway http://127.0.0.1:8080              # demo install: gateway↔engine interop (18 checks)
+python -m scripts.cross_verify --admin-password '…'                      # gateway↔engine interop (adds a temporary account)
 python -m scripts.live_check --admin-password '…'     # fresh live install: users, admin review, sensors (22 checks)
 python -m scripts.export_gateway_fixtures             # regenerate the gateway's schema + cross-language vectors
 python -m scripts.gen_docs                            # regenerate docs/API.md and docs/DATABASE.md from code
 python scripts/verify_bundle.py case_bundle.zip       # independent check of an exported forensic bundle
 
 cd ../gateway && php artisan test                     # 30 tests (gateway), incl. Python-generated vectors
-cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against the gateway on :8080 with a built SPA
+cd ../frontend && npx tsc -p tsconfig.json && CELLGUARD_ADMIN_PASSWORD=… npm run test:e2e   # E2E against the gateway on :8080 with a built SPA
 ```
 
 ## The 18 dashboard sections
 
 | # | Section | What it does |
 |---|---|---|
-| 1 | Overview | live/demo mode, health of gateway and engine, sensors, freshness, alert breakdown, validation and model status |
+| 1 | Overview | health of gateway and engine, sensors, freshness, alert breakdown, validation and model status |
 | 2 | **Live Monitor** | registered sensors (online status, one-time tokens), live cell reports, latest sweeps, noise-floor history, live alerts, OpenCelliD fetch |
 | 3 | Cellular Tower Map | Leaflet map of sites; RAT, band and status filters; precision circles for estimated sites |
 | 4 | Cell Information | MCC/MNC, TAC/LAC, ECI→eNB+cell, NCI, PCI, EARFCN→frequency, provenance, neighbours |
@@ -173,7 +167,7 @@ cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against t
 | 8 | Polarization Analysis | Jones-vector PLF vs angle, circular/elliptical, XPD effects |
 | 9 | Encryption Center | AES-256-GCM / ChaCha20-Poly1305, X25519 + HKDF + Ed25519 handshake (with MITM), replay window, signatures |
 | 10 | MITM & Security Monitor | real TLS 1.3 loopback lab with defective certificates; DNS/ARP/route/auth detectors |
-| 11 | AI Anomaly Detection | rules + IF/LOF/OCSVM/robust-z; held-out evaluation, CIs, confusion matrix, live stream demo |
+| 11 | AI Anomaly Detection | rules + IF/LOF/OCSVM/robust-z; held-out evaluation, CIs, confusion matrix, streaming test |
 | 12 | **Source Localization** | towers detect the anomalous emitter → GCC-PHAT TDOA + RSS + bearing → maximum-likelihood position, 95% ellipse, ambiguity warnings, accuracy study; alerts linked to forensics |
 | 13 | Attack & Defense Lab | 12 isolated scenarios with expected-vs-observed detection timelines |
 | 14 | Digital Forensics | cases, SHA-256 write-once evidence, custody chain, notes, PDF report, Ed25519-signed bundle |
@@ -187,7 +181,7 @@ cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against t
 | Document | Content |
 |---|---|
 | [STARTUP_GUIDE.md](STARTUP_GUIDE.md) / [PDF](docs/CELLGUARD_Startup_Guide.pdf) | installation and first run, step by step, with troubleshooting |
-| [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf) | everything below in one 47-page PDF |
+| [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf) | everything below in one 57-page PDF |
 | [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | full project report: problem, objectives, scope, background, UI, limitations, future work, references |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | gateway + engine architecture, data flows, technology rationale, folder structure, phases |
 | [docs/LIVE.md](docs/LIVE.md) | fresh live installation, sensors and agent, live detection rules, user-activity monitoring |
@@ -198,7 +192,7 @@ cd ../frontend && npx tsc -p tsconfig.json && npm run test:e2e   # E2E against t
 | [docs/SECURITY.md](docs/SECURITY.md) | threat model, controls, RBAC, hardening checklist |
 | [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md) | methodology and all measured results |
 | [docs/LEGAL_AND_ETHICS.md](docs/LEGAL_AND_ETHICS.md) | Indian legal framework and items needing professional review |
-| [CHANGELOG.md](CHANGELOG.md) | what changed in v2.0 and v2.1 |
+| [CHANGELOG.md](CHANGELOG.md) | what changed in v2.0, v2.1 and v2.2 |
 
 ## Licence & data
 

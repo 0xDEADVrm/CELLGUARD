@@ -88,19 +88,18 @@ Users are told at sign-in that activity is recorded. Set a proportionate `activi
 * With `CELLGUARD_ENV=prod`:
   * the engine refuses to start, and the gateway refuses to issue or accept tokens, if `CELLGUARD_JWT_SECRET` is
     missing or shorter than 32 characters;
-  * the engine refuses to start if `CELLGUARD_ADMIN_PASSWORD` is shorter than 12 characters;
   * Swagger/OpenAPI are disabled on both sides;
-  * the seeder refuses `--reset`.
 * Docker compose additionally requires `CELLGUARD_GATEWAY_TOKEN` and `GATEWAY_APP_KEY`.
-* In dev mode the documented demo passwords are used. A random JWT secret is created once in
-  `backend/data/keys/jwt_secret` (mode 0600) and read by both processes. These defaults must be changed before any
-  shared use.
+* There are no default accounts or passwords. `python -m app.setup` creates one administrator with a password of at
+  least 12 characters, refuses to run once any user exists, and refuses the passwords published with earlier
+  versions. In dev mode a random JWT secret is created once in `backend/data/keys/jwt_secret` (mode 0600) and read
+  by both processes.
 * The engine and gateway containers run as an unprivileged user (uid 10001). PHP runs with `expose_php=Off` and
   `display_errors=Off`. Laravel returns FastAPI-style `{"detail": …}` errors without stack traces.
 
 ## 5. Hardening checklist before any real deployment
 
-- [ ] Replace all demo accounts and passwords, and enforce MFA at the reverse proxy or IdP (OIDC) layer.
+- [ ] Use strong, unique passwords for every account, and enforce MFA at the reverse proxy or IdP (OIDC) layer.
 - [ ] Issue a real TLS certificate. Keep the TLS 1.3-only setting.
 - [ ] Put the PostgreSQL and app-data volumes on encrypted storage, and back them up with integrity checks.
 - [ ] Move the Ed25519 signing key to an HSM/KMS, and publish its fingerprint out-of-band.

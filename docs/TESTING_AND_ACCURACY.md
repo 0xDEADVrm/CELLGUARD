@@ -10,16 +10,16 @@
 
 | Layer | Tool | What it covers | Result (2026-12-11) |
 |---|---|---|---|
-| Unit & property tests | pytest (`backend/tests`) | DSP estimators, path-loss reference values, polarization identities, fading statistics, crypto KATs and fail-closed behaviour, replay window, PKI/TLS lab, detectors, rules, ML protocol, hash chains, source localization (9 tests), Argon2id, gateway-token guard, live ingestion and rules (7 tests, v2.1) | **93 passed** (SQLite) and **93 passed** (PostgreSQL 16 + PostGIS 3) |
+| Unit & property tests | pytest (`backend/tests`) | DSP estimators, path-loss reference values, polarization identities, fading statistics, crypto KATs and fail-closed behaviour, replay window, PKI/TLS lab, detectors, rules, ML protocol, hash chains, source localization (9 tests), Argon2id, gateway-token guard, live ingestion and rules (8 tests, incl. the v2.2 fresh-install source regression) | **94 passed** (SQLite) and **94 passed** (PostgreSQL 16 + PostGIS 3) |
 | API/integration tests | pytest + FastAPI TestClient | auth, lockout, RBAC (401/403), input validation (422), end-to-end acceptance flow, audit-chain and evidence tamper detection, importer validation, safe 404s | included above |
 | Scientific validation suite | `app/services/validation.py` (API: `POST /api/reports/validation/run`, `GET /api/reports/validation`; PDF via `/api/reports/evaluation.pdf`) | estimator error against analytical/published references | **33/33 checks pass** |
 | Laravel gateway | PHPUnit (`gateway/tests`) | 18 canonical-JSON vectors, audit/custody hashes, JWT and Argon2id generated **by Python** and checked in PHP; Python float `repr`; login/lockout/rate limit/forged, expired and wrong-issuer tokens; RBAC; alerts; user admin; audit and custody tamper detection; evidence write-once, path traversal, tamper alert; engine forwarding (JSON, multipart, binary, headers, 502); SPA traversal | **30 passed** (incl. 6 user-activity tests, v2.1) |
-| Live interoperability | `backend/scripts/cross_verify.py` against running gateway + engine | engine isolation (403 without token); gateway login → engine call; localization via the gateway; PHP-acquired evidence; engine PDF + signed bundle of that evidence verified with `verify_bundle.py`; mixed-writer audit and custody chains verified by **both** implementations | v2.0: **15/15** on SQLite, PostgreSQL + PostGIS, and nginx → PHP-FPM → engine in prod mode. v2.1 (adds the activity chain checked by both verifiers): **18/18** on SQLite |
+| Live interoperability | `backend/scripts/cross_verify.py` against running gateway + engine | engine isolation (403 without token); gateway login → engine call; localization via the gateway; PHP-acquired evidence; engine PDF + signed bundle of that evidence verified with `verify_bundle.py`; mixed-writer audit and custody chains verified by **both** implementations | v2.0: **15/15** on SQLite, PostgreSQL + PostGIS, and nginx → PHP-FPM → engine in prod mode. v2.1 (adds the activity chain checked by both verifiers): **18/18** on SQLite. v2.2 (runs on a fresh install, creates and disables its own temporary account): **21/21** on SQLite |
 | Fresh live installation (v2.1) | `backend/scripts/live_check.py` against a running `app.setup` install | admin creates users; analyst/viewer work; admin sees each history incl. download SHA-256 equal to the bytes received; presence; sign-out revocation; activity chain (PHP = Python); sensor agent → gateway → engine; live rules; 4-sensor RSS localization of a known test emitter | **22/22** on SQLite and **22/22** on PostgreSQL 16 + PostGIS |
 | Concurrency | 120 concurrent PHP and Python audit writes (8 PHP workers, 4 uvicorn workers, PostgreSQL) | no forked chain | chain valid in both verifiers; 120/120 HTTP 200 |
 | Detection evaluation | `app/detection/evaluation.py` | held-out precision/recall/F1/FPR/FNR, confusion counts, bootstrap CI, event-level latency | see §3 |
 | Lab scenarios | `app/lab/scenarios.py` | expected vs. observed detection for 12 attack/defense scenarios | **12/12 pass** |
-| End-to-end UI | Playwright (`frontend/e2e/pages.spec.ts`) | login, all 18 dashboard sections render, no console/page errors | **pass** through the Laravel gateway, on the demo install **and** on an empty fresh live install |
+| End-to-end UI | Playwright (`frontend/e2e/pages.spec.ts`) | login, all 18 dashboard sections render, no console/page errors | **pass** through the Laravel gateway, on a fresh live install, both empty and after the live check has filled it |
 | Static checks | ruff (E9, F, B), Laravel Pint, TypeScript `tsc` strict | | clean |
 | Deployment checks | manual | prod mode refuses to start without strong secrets; OpenAPI/docs disabled in prod; nginx proxy negotiates TLS 1.3 and refuses TLS 1.2; PostGIS GiST index used by `ST_DWithin` | verified |
 
@@ -197,11 +197,11 @@ The rule layer and ML layer are complementary, so neither alone is adequate.
 
 ```bash
 cd backend
-python -m pytest -q                                          # 93 tests, ~35 s
+python -m pytest -q                                          # 94 tests, ~35 s
 CELLGUARD_TEST_DATABASE_URL=postgresql+psycopg://user@host/db_test python -m pytest -q   # same suite on PostGIS
 python -m scripts.validate_accuracy --out ../docs/ACCURACY_RESULTS.json   # validation + detection evaluation
-python -m scripts.cross_verify --gateway http://127.0.0.1:8080   # demo install; needs engine + gateway running
+python -m scripts.cross_verify --admin-password '…'          # any install; needs engine + gateway running
 python -m scripts.live_check --admin-password '…'              # fresh live install (adds test users and sensors)
 cd ../gateway && php artisan test                            # 30 tests
-cd ../frontend && npm run test:e2e                           # needs the gateway on :8080 serving the built SPA
+cd ../frontend && CELLGUARD_ADMIN_PASSWORD=… npm run test:e2e  # needs the gateway on :8080 serving the built SPA
 ```

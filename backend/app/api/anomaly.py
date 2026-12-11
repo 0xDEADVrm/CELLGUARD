@@ -64,7 +64,7 @@ class StreamIn(BaseModel):
     persist_alerts: bool = True
 
 
-@router.post("/stream-demo")
+@router.post("/stream-test")
 def stream(body: StreamIn, db: Session = Depends(get_db), user=Depends(analyst)):
     """Score one synthetic test-UE telemetry stream with rules + active ML model (persist-2)."""
     det, reg = model_store.active(db)

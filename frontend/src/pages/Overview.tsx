@@ -12,7 +12,6 @@ interface OverviewData {
   validation: { checks: number; passed: number; failed: string[]; run_at?: string } | null;
   recent_alerts: { id: number; severity: string; title: string; category: string; created_at: string; status: string }[];
   environments: string[];
-  installation?: { mode: string; demo_data: boolean };
   live?: { devices: number; online: number; observations: number; sweeps: number };
 }
 
@@ -24,11 +23,11 @@ export default function Overview() {
   if (!d) return <Loading />;
   return (
     <Page title="Overview Dashboard" subtitle="System health, live sensors, data-source freshness, network reference, alerts, cases and lab status.">
-      <Note>{d.installation?.demo_data ? "Demo installation" : "Live installation (no demo data)"}. Data environments in use: {d.environments.join("; ")}. Every result is labelled with its environment and data status (VERIFIED_SOURCE, DERIVED, ESTIMATED, SIMULATED).
-        {!d.installation?.demo_data && !d.counts.cells && !d.live?.devices && <> Nothing has been loaded yet: register sensors in <Link className="text-sky-300" to="/live">Live Monitor</Link> and import or fetch reference towers.</>}</Note>
+      <Note>Live installation. Data environments in use: {d.environments.join("; ")}. Every result is labelled with its environment and data status (VERIFIED_SOURCE, DERIVED, ESTIMATED, SIMULATED).
+        {!d.counts.cells && !d.live?.devices && <> Nothing has been loaded yet: register sensors in <Link className="text-sky-300" to="/live">Live Monitor</Link> and import or fetch reference towers.</>}</Note>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         <Stat label="Service" value={health?.status ?? "…"} tone={health?.status === "ok" ? "good" : "warn"} hint={health ? `v${health.version} · DB ${health.database ? "ok" : "down"}${health.engine ? ` · ${health.framework ?? "gateway"} + engine ${health.engine.reachable ? health.engine.status : "down"}` : ""}` : ""} />
-        <Stat label="Sites / cells" value={`${d.counts.sites} / ${d.counts.cells}`} hint={d.installation?.demo_data ? "digital twin + imports" : "reference + seen live"} />
+        <Stat label="Sites / cells" value={`${d.counts.sites} / ${d.counts.cells}`} hint="reference + seen live" />
         <Stat label="Measurements" value={d.counts.measurements.toLocaleString()} hint={`latest ${fmt.utc(d.measurement_latest)}`} />
         <Stat label="Signal captures" value={d.counts.captures} />
         <Stat label="Open alerts" value={d.counts.open_alerts} tone={d.counts.open_alerts ? "warn" : "good"} />

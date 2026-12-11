@@ -14,7 +14,7 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 await page.goto(base);
 await page.getByLabel("Username").fill("admin");
-await page.getByLabel("Password").fill(process.env.CELLGUARD_ADMIN_PASSWORD ?? "CellGuard!Admin2026");
+await page.getByLabel("Password").fill(process.env.CELLGUARD_ADMIN_PASSWORD);
 await page.getByRole("button", { name: /sign in/i }).click();
 await page.getByText(/sign out/i).waitFor();
 for (const [path, name] of PAGES) {

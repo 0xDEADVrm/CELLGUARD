@@ -65,7 +65,7 @@ def test_end_to_end_acceptance(client, admin_h, inv_h):
     # 5 anomaly scenario -> alert explains the changed feature
     ev = client.post("/api/anomaly/evaluate", json={"quick": True}, headers=admin_h)
     assert ev.status_code == 200
-    s = client.post("/api/anomaly/stream-demo", json={"kind": "rogue_cell", "seed": 4}, headers=admin_h).json()
+    s = client.post("/api/anomaly/stream-test", json={"kind": "rogue_cell", "seed": 4}, headers=admin_h).json()
     assert s["alert_id"] and s["latency_reports"] is not None
     alert = client.get(f"/api/alerts/{s['alert_id']}", headers=admin_h).json()
     assert alert["classification"] == "UNCLASSIFIED_OBSERVATION" and "R-" in alert["explanation"]

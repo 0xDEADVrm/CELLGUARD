@@ -1,7 +1,7 @@
-# Live installation, real-time sensors and user-activity monitoring (v2.1)
+# Live installation, real-time sensors and user-activity monitoring
 
-CELLGUARD v2.1 can run as a **live installation**: a fresh database holding only the administrator, with no demo
-users and no simulated data. Real-time information then comes only from sources you control or are licensed to use:
+CELLGUARD runs only as a **live installation** (since v2.2 there is no demo installation): a fresh database holding
+only the administrator, with no pre-loaded users or data. Real-time information then comes only from sources you control or are licensed to use:
 
 | Source | What it provides | Data status |
 |---|---|---|
@@ -23,7 +23,7 @@ uvicorn app.main:app --port 8000
 ```
 
 `app.setup` creates the schema, one administrator and the retention policy. It refuses to run if any user already
-exists, so it can never overwrite an installation, and it refuses the published demo password.
+exists, so it can never overwrite an installation, and it refuses the passwords published with earlier versions.
 
 Then, as the administrator:
 1. create accounts under **Settings & Admin → Users & roles**;

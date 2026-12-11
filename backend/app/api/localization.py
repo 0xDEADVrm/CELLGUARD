@@ -32,7 +32,7 @@ SAFETY = ("Receive-only analysis. The estimate locates a TRANSMITTER (rogue base
 
 def _sensors(db: Session) -> list:
     """Receiver positions for SIMULATED scenarios, in order of preference:
-    1. digital-twin tower sites (demo installs),
+    1. SIMULATED digital-twin tower sites stored in the database (test fixtures),
     2. the surveyed positions of registered live SDR sensors (plan a real deployment; the signals stay simulated),
     3. the digital-twin layout generated in memory (fresh live installs with < 3 SDR sensors).
     Position ids are site ids (1.), -device id (2.) or -1000-index (3.)."""

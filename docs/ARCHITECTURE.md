@@ -186,7 +186,7 @@ cellguard/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py              FastAPI app, middleware (security headers, request id, JSON logs), SPA serving
-│   │   ├── seed.py              demo data: users, digital twin, 72 h measurements, captures, model, lab runs, demo case
+│   │   ├── setup.py             fresh install: schema + one administrator (no pre-loaded data)
 │   │   ├── core/                config, db (init_db), security (Argon2id/JWT/RBAC/rate limit), audit, hashchain, time
 │   │   ├── models/              SQLAlchemy models (18 tables)
 │   │   ├── api/                 14 routers (auth, network, signal, spectrum, rf, crypto, security, anomaly,

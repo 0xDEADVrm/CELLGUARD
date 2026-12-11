@@ -1,11 +1,11 @@
-# CELLGUARD v2.1 — Startup Guide
+# CELLGUARD v2.2 — Startup Guide
 
 This guide takes you from a fresh computer to a running CELLGUARD dashboard, step by step. You can set it up in two
 ways:
 
 | Option | Best for | Time |
 |---|---|---|
-| **A. Local (no Docker)** | development, learning, a laptop demo | ~15 min |
+| **A. Local (no Docker)** | development, learning, a single machine | ~15 min |
 | **B. Docker** | a shared or server installation with PostgreSQL + PostGIS | ~10 min after Docker is installed |
 
 CELLGUARD runs as three programs. In option A you start each one in its own terminal window:
@@ -15,10 +15,10 @@ Browser ──▶ React dashboard (:5173) ──▶ Laravel gateway (:8080) ─�
                                               └────────── same database ──────────┘
 ```
 
-> **Demo or live?** Step 2.2 shows the **demo** setup (`python -m app.seed --reset`: simulated towers, demo
-> accounts). For a **fresh live installation** with no demo data, follow section 2.7 instead. All bundled demo data
-> are **SIMULATED** (test network 001-01, fictitious towers). Nothing is ever transmitted or intercepted. Do not use
-> real subscriber data without the authorizations in `docs/LEGAL_AND_ETHICS.md`.
+> **No demo data.** CELLGUARD starts completely empty: one administrator that you create, no pre-loaded accounts,
+> towers, measurements or cases. Information arrives from the sensors you register (section 2.7), the reference
+> towers you import, and the analyses you run. Nothing is ever transmitted or intercepted. Do not use real
+> subscriber data without the authorizations in `docs/LEGAL_AND_ETHICS.md`.
 
 ---
 
@@ -85,7 +85,8 @@ cd backend
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements-dev.txt
-python -m app.seed --reset        # ~25 s: creates the database, demo users and simulated data
+python -m app.setup --admin admin # first run only: creates the empty database + your administrator
+                                  # (asks for a new password, min 12 characters, twice)
 uvicorn app.main:app --port 8000
 ```
 
@@ -95,7 +96,7 @@ cd backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1        # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 pip install -r requirements-dev.txt
-python -m app.seed --reset
+python -m app.setup --admin admin
 uvicorn app.main:app --port 8000
 ```
 
@@ -137,17 +138,17 @@ Open **http://localhost:5173** in your browser.
 You can also skip the dev server: run `npm run build` once, and the gateway serves the dashboard itself at
 http://127.0.0.1:8080.
 
-### 2.5 Log in
+### 2.5 Log in and create your team
 
-| User | Password | Can do |
-|---|---|---|
-| `admin` | `CellGuard!Admin2026` | everything, incl. users, audit log, settings |
-| `investigator` | `CellGuard!Demo2026` | + forensic cases, evidence, exports |
-| `analyst` | `CellGuard!Demo2026` | + run scenarios, triage alerts |
-| `viewer` | `CellGuard!Demo2026` | read-only |
+Sign in with the administrator name and password you chose in step 2.2. There are no other built-in accounts.
+Under **Settings & Admin → Users & roles**, create one account per person:
 
-These are **demo passwords**. To choose your own, set `CELLGUARD_ADMIN_PASSWORD` and `CELLGUARD_DEMO_PASSWORD`
-before running `python -m app.seed --reset`. Do this before anyone else can reach the system.
+| Role | Can do |
+|---|---|
+| `viewer` | read-only |
+| `analyst` | + run analyses and scenarios, triage alerts |
+| `investigator` | + forensic cases, evidence, exports |
+| `admin` | everything, incl. users, sensors, audit log, User Activity, settings |
 
 ### 2.6 (Optional) Allow only the gateway to call the engine
 
@@ -160,23 +161,11 @@ export CELLGUARD_GATEWAY_TOKEN=put-a-long-random-value-here      # PowerShell: $
 The engine then answers 403 to anything that does not come through the gateway. Docker sets this up
 automatically.
 
-### 2.7 Fresh live installation (no demo data)
+### 2.7 Connect live sensors
 
-Instead of `python -m app.seed --reset` in step 2.2, run:
-
-```bash
-cd backend
-python -m app.setup --admin admin        # asks for a new admin password (min 12 characters), twice
-uvicorn app.main:app --port 8000
-```
-
-The database then holds only your administrator. Start the gateway and dashboard as usual, sign in, and:
-
-1. **Settings & Admin → Users & roles:** create the accounts for your team (viewer, analyst, investigator,
-   admin).
-2. **Live Monitor → Register sensor:** give it a name, kind (`phone` or `sdr`) and authorization reference
+1. **Live Monitor → Register sensor:** give it a name, kind (`phone` or `sdr`) and authorization reference
    (an SDR also needs its surveyed latitude and longitude). Copy the **device token**: it is shown only once.
-3. **On the sensor:** copy `tools/agent/cellguard_agent.py` there and run it:
+2. **On the sensor:** copy `tools/agent/cellguard_agent.py` there and run it:
    * **Android phone:** install Termux and the Termux:API app, then run `pkg install python termux-api`, then
      `export CELLGUARD_DEVICE_TOKEN=cgd_…` and
      `python cellguard_agent.py --server https://your-server phone --interval 15`.
@@ -184,9 +173,9 @@ The database then holds only your administrator. Start the gateway and dashboard
      `python cellguard_agent.py --server https://your-server rtl-power -f 925M:960M:10k -i 10 -g 30`.
 
    Within seconds the sensor shows as online in **Live Monitor**.
-4. **Optional:** put your OpenCelliD key in `CELLGUARD_OPENCELLID_KEY` (engine environment), restart the engine,
+3. **Optional:** put your OpenCelliD key in `CELLGUARD_OPENCELLID_KEY` (engine environment), restart the engine,
    and use **Live Monitor → Fetch area** to load reference towers. The unknown-cell rule needs them.
-5. **User Activity (admin):** see what each user opened, analysed and downloaded.
+4. **User Activity (admin):** see what each user opened, analysed and downloaded.
 
 Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md).
 
@@ -194,16 +183,18 @@ Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md).
 
 ## 3. First tour (5 minutes)
 
-1. **Overview:** demo/live mode, health of the gateway and engine, alert counts, validation status.
-   *(The tour below uses the demo installation. On a live install, start with Live Monitor and User Activity.)*
-2. **Cellular Tower Map:** simulated towers. Click a marker for its identifiers and data source.
+1. **Overview:** health of the gateway and engine, live sensors online, alert counts. On a new install most counts
+   are 0 until sensors report.
+2. **Live Monitor:** your sensors, their latest cell observations and spectrum sweeps, refreshed every few seconds.
+   **Cellular Tower Map** then shows every tower your phones have seen or you have imported. Click a marker for its
+   identifiers and data source.
 3. **Source Localization (reverse signal tracing):**
    1. Choose *Rogue base station*. Optionally click the map to place the emitter.
    2. Press **Detect → trace source**. The towers detect the signal, and the map shows the hyperbolas, bearings
       and the red 95% uncertainty ellipse.
-   3. Press **reveal** (synthetic runs only) to see the true position and the error in metres.
+   3. Press **reveal** (simulated runs only) to see the true position and the error in metres.
    4. Press **Accuracy study** to run 30 trials and see the error distribution.
-4. **Digital Forensics:** create a case (logged in as `admin` or `investigator`).
+4. **Digital Forensics:** create a case (as an `admin` or `investigator`).
 5. **Alert Center:** the localization run created a detection alert and a localization alert. Open one, set a
    disposition, and attach it to your case as evidence.
 6. **Digital Forensics** again:
@@ -212,7 +203,7 @@ Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md).
       `python backend/scripts/verify_bundle.py <bundle.zip>`
 7. **Reports:** download the accuracy & evaluation PDF.
 8. **User Activity** (admin): your own steps above appear here with the time and the SHA-256 of each download. Sign
-   in as `analyst` in another browser and watch the analyst's dot turn green and their history grow.
+   in as one of your analysts in another browser and watch the analyst's dot turn green and their history grow.
 
 ---
 
@@ -230,11 +221,10 @@ Requires Docker Engine 24+ with Compose v2 (Docker Desktop on Windows/macOS).
    python3 -c "import secrets;print(secrets.token_urlsafe(32))"                        # CELLGUARD_GATEWAY_TOKEN
    python3 -c "import base64,os;print('base64:'+base64.b64encode(os.urandom(32)).decode())"   # GATEWAY_APP_KEY
    ```
-   Passwords must be at least 12 characters.
 3. **Start the stack.**
    ```bash
    docker compose up -d --build                    # db, engine, gateway, edge → http://127.0.0.1:8080
-   docker compose exec engine python -m app.seed   # first run only: demo data + accounts
+   docker compose exec engine python -m app.setup --admin admin   # first run only: asks for the admin password
    ```
 4. **(Optional) HTTPS with TLS 1.3 only**, on https://localhost:8443:
    ```bash
@@ -260,7 +250,7 @@ docker compose down -v                # stop AND delete all data
 ## 5. Check that everything works
 
 ```bash
-# Python engine tests (93)
+# Python engine tests (94)
 cd backend && python -m pytest -q
 
 # Scientific accuracy suite (33 checks, ~40 s)
@@ -269,14 +259,14 @@ python -m scripts.validate_accuracy
 # Laravel gateway tests (30)
 cd ../gateway && php artisan test
 
-# Live gateway ↔ engine check on the DEMO install (18 checks; engine and gateway must be running)
-cd ../backend && python -m scripts.cross_verify --gateway http://127.0.0.1:8080
+# Live gateway ↔ engine check (engine and gateway must be running; adds one temporary account, then disables it)
+cd ../backend && python -m scripts.cross_verify --admin-password 'your-admin-password'
 
 # Check of a FRESH LIVE install (22 checks; creates three test users and five test sensors!)
 python -m scripts.live_check --admin-password 'your-admin-password'
 ```
 
-Expected: `93 passed`, `33/33 checks passed`, `30 passed`, `18/18 interoperability checks passed`,
+Expected: `94 passed`, `33/33 checks passed`, `30 passed`, `21/21 interoperability checks passed`,
 `22/22 live-installation checks passed`. Run `live_check` only on a throw-away live install, because it adds test
 accounts and sensors.
 
@@ -287,17 +277,17 @@ accounts and sensors.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `/api/health` shows `"engine": {"reachable": false}` or pages say *scientific engine unavailable* (502) | engine not running, or on another port | start Terminal 1; check that `CELLGUARD_ENGINE_URL` in `gateway/.env` is `http://127.0.0.1:8000` |
-| Login fails with *internal error*; gateway log says `no such table: app_user` | database not created yet | run `python -m app.seed --reset` in `backend/` first |
+| Login fails with *internal error*; gateway log says `no such table: app_user` | database not created yet | run `python -m app.setup --admin admin` in `backend/` first |
 | Every API call returns 403 *engine reachable only via the CELLGUARD gateway* | gateway token set on the engine but different or missing on the gateway | use the same `CELLGUARD_GATEWAY_TOKEN` for both, or unset it in both |
 | Logged in, but every page says *Invalid or expired token* | engine and gateway use different JWT secrets | locally, leave `CELLGUARD_JWT_SECRET` empty in both (they share `backend/data/keys/jwt_secret`); in Docker it comes from `.env` |
-| `Account temporarily locked` (423) | 5 wrong passwords | wait 15 minutes, or reseed in development |
+| `Account temporarily locked` (423) | 5 wrong passwords | wait 15 minutes |
 | `Too many attempts; slow down` (429) | more than 10 logins per minute from one IP | wait one minute |
 | Evidence upload fails for files over 2 MB | PHP default upload limit | start the gateway with `./serve.sh` (or the Windows command above), which raises it to 50 MB |
 | `argon2 MISSING` / password errors in PHP | PHP built without Argon2 | install an official PHP build (see §2.1) |
 | `could not find driver` | PHP SQLite/PostgreSQL extension missing | enable `pdo_sqlite` (or `pdo_pgsql`) in `php.ini` |
 | Port already in use | another program on 8000/8080/5173 | stop it, or change the port (also update `CELLGUARD_ENGINE_URL` / `CELLGUARD_API`) |
 | Map shows markers but a grey background | no internet access to OpenStreetMap tiles | normal offline; markers and overlays still work |
-| Want a fresh start | — | stop everything; `python -m app.seed --reset` (refused in prod mode by design) |
+| Want a fresh start | — | stop everything; delete `backend/data/cellguard.db`, `backend/data/evidence/` and `backend/data/reports/`; run `python -m app.setup` again (Docker: `docker compose down -v`) |
 
 ---
 
@@ -306,7 +296,7 @@ accounts and sensors.
 | Document | What it covers |
 |---|---|
 | `README.md` | overview and measured accuracy |
-| `docs/CELLGUARD_Project_Report.pdf` | the full 47-page project report |
+| `docs/CELLGUARD_Project_Report.pdf` | the full 57-page project report |
 | `docs/GATEWAY.md` | how Laravel and Python work together |
 | `docs/MODULES.md` | the science behind every module, including source localization |
 | `docs/SECURITY.md` | hardening checklist before any real deployment |

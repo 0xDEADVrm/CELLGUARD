@@ -20,7 +20,7 @@ export default function AnomalyDetection() {
   const train = useAction(async (quick: boolean) => { await api.post("/api/anomaly/evaluate", { quick }); reload(); });
   const [kind, setKind] = useState("rogue_cell");
   const [seed, setSeed] = useState(42);
-  const st = useAction(() => api.post<{ rows: Row[]; onset: number | null; alert_id: number | null; first_alert_index: number | null; latency_reports: number | null; false_alarm_before_onset: boolean; model: { algorithm: string; threshold: number }; device: string }>("/api/anomaly/stream-demo", { kind, seed, persist_alerts: true }));
+  const st = useAction(() => api.post<{ rows: Row[]; onset: number | null; alert_id: number | null; first_alert_index: number | null; latency_reports: number | null; false_alarm_before_onset: boolean; model: { algorithm: string; threshold: number }; device: string }>("/api/anomaly/stream-test", { kind, seed, persist_alerts: true }));
   const s = st.result;
   const ci = (x?: number[]) => (x ? `[${fmt.num(x[0], 3)}, ${fmt.num(x[1], 3)}]` : "");
   return (
@@ -72,7 +72,7 @@ export default function AnomalyDetection() {
           </div>
         </>
       )}
-      <Card title="Streaming demo: score one synthetic test-UE telemetry stream" right={<>
+      <Card title="Streaming test: score one synthetic test-UE telemetry stream" right={<>
         <select className="input w-44" value={kind} onChange={(e) => setKind(e.target.value)}>{["normal", "rogue_cell", "rat_downgrade", "noise_rise", "rsrp_drop", "pci_conflict"].map((k) => <option key={k}>{k}</option>)}</select>
         <input className="input w-24" type="number" value={seed} onChange={(e) => setSeed(+e.target.value)} />
         <button className="btn" disabled={!can("analyst") || st.busy} onClick={() => st.run()}>Run stream</button></>}>

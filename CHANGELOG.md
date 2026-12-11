@@ -1,11 +1,39 @@
 # Changelog
 
+## 2.2.0 — 2026-12-11
+
+### Removed
+* **All demo content.** The demo seeder (`app/seed.py`), the demo accounts (`admin`/`analyst`/`investigator`/
+  `viewer` with published passwords), the pre-loaded digital-twin towers, measurements, captures, cases and lab
+  runs, the `CELLGUARD_DEMO_PASSWORD` setting and the DEMO DATA banner are gone. The only way to install is
+  `python -m app.setup`, which creates an empty database and one administrator with a password you choose.
+* `CELLGUARD_ADMIN_PASSWORD` is no longer read by the engine at start-up; it is only an optional input to
+  `app.setup` (which otherwise prompts). `app.setup` refuses the passwords published with earlier versions.
+
+### Changed
+* The anomaly streaming endpoint is now `POST /api/anomaly/stream-test` (was `stream-demo`).
+* `scripts/cross_verify.py` runs against any install: it needs `--admin-password` (or `CELLGUARD_ADMIN_PASSWORD`),
+  creates a temporary investigator account and disables it again at the end.
+* The automated test suite uses its own fixtures (`backend/tests/fixtures.py`) with test-only passwords.
+* Documentation screenshots are taken from a live install.
+* The Overview calls the generator "Synthetic generator (SIMULATED results produced on request)" instead of
+  "digital twin".
+
+### Fixed
+* Generating a synthetic capture or uploading an IQ recording failed with HTTP 500 on a fresh install, because
+  both relied on source records that only the demo seeder created. These records are now created on first use
+  (`app/services/sources.py`), and a regression test covers this.
+
+### Tests
+* Engine 94 passed on SQLite and on PostgreSQL 16 + PostGIS. Gateway 30 passed.
+* On a fresh `app.setup` install: `live_check` 22/22, `cross_verify` 21/21, Playwright 18/18 pages.
+
+
 ## 2.1.0 — 2026-12-11
 
 ### Added
 * **Fresh live installation:** `python -m app.setup` creates the schema and one administrator, with no demo
   accounts and no simulated data. It refuses to touch an existing installation or the published demo password.
-  The header and Overview show LIVE INSTALL or DEMO DATA.
 * **Live Monitor** (dashboard section 2, `/api/live/*`): real-time, receive-only intake from registered sensors.
   * Device registry with one-time `cgd_` tokens (stored as SHA-256), rotation and disable.
   * Phones (Termux:API) post their own modem cell info and location. Matched serving cells add VERIFIED_SOURCE

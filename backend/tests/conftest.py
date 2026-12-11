@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.core.db import Base, SessionLocal, engine, init_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.seed import seed_network, seed_users  # noqa: E402
+from tests.fixtures import ADMIN_PW, USER_PW, seed_network, seed_users  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -37,14 +37,14 @@ def _token(client, user, pw):
 
 @pytest.fixture(scope="session")
 def admin_h(client):
-    return _token(client, "admin", "CellGuard!Admin2026")
+    return _token(client, "admin", ADMIN_PW)
 
 
 @pytest.fixture(scope="session")
 def viewer_h(client):
-    return _token(client, "viewer", "CellGuard!Demo2026")
+    return _token(client, "viewer", USER_PW)
 
 
 @pytest.fixture(scope="session")
 def inv_h(client):
-    return _token(client, "investigator", "CellGuard!Demo2026")
+    return _token(client, "investigator", USER_PW)

@@ -14,6 +14,8 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
+import secrets
 import sys
 import tempfile
 import urllib.error
@@ -77,10 +79,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--gateway", default="http://127.0.0.1:8080")
     ap.add_argument("--engine", default="http://127.0.0.1:8000")
-    ap.add_argument("--admin-password", default="CellGuard!Admin2026")
-    ap.add_argument("--demo-password", default="CellGuard!Demo2026")
+    ap.add_argument("--admin", default="admin")
+    ap.add_argument("--admin-password", default=os.environ.get("CELLGUARD_ADMIN_PASSWORD"),
+                    help="password of the administrator created by `python -m app.setup` (or CELLGUARD_ADMIN_PASSWORD)")
     a = ap.parse_args()
+    if not a.admin_password:
+        ap.error("--admin-password (or CELLGUARD_ADMIN_PASSWORD) is required")
     gw = Client(a.gateway)
+    inv_pw = "Xv-" + secrets.token_urlsafe(18)
 
     print("1. Gateway health and engine isolation")
     s, h, _ = gw.req("GET", "/api/health")
@@ -91,8 +97,15 @@ def main() -> int:
         code = e.code
     check("engine refuses direct (non-gateway) API calls", code == 403, f"HTTP {code}")
 
-    print("2. Identity (native PHP, Argon2id hashes written by Python seed)")
-    gw.login("investigator", a.demo_password)
+    print("2. Identity (native PHP: Argon2id hash written by Python app.setup, new user written by PHP)")
+    gw.login(a.admin, a.admin_password)
+    s, me, _ = gw.req("GET", "/api/auth/me")
+    check("admin login (hash from Python setup)", s == 200 and me["role"] == "admin")
+    inv = "xv-inv-" + secrets.token_hex(3)
+    s, j, _ = gw.req("POST", "/api/admin/users", {"username": inv, "password": inv_pw, "role": "investigator"})
+    check("admin creates a temporary investigator account", s == 200, inv)
+    inv_id = j.get("id") if s == 200 else None
+    gw.login(inv, inv_pw)
     s, me, _ = gw.req("GET", "/api/auth/me")
     check("gateway login + JWT", s == 200 and me["role"] == "investigator")
 
@@ -142,7 +155,7 @@ def main() -> int:
             check(f"custody chain evidence #{eid} (Python verifier)", cc["valid"], f"{cc['events']} events: {sorted(actors)}")
     finally:
         db.close()
-    gw.login("admin", a.admin_password)
+    gw.login(a.admin, a.admin_password)
     s, au, _ = gw.req("GET", "/api/admin/audit?limit=5")
     check("audit chain (PHP verifier)", s == 200 and au["chain"]["valid"], f"{au['chain']['checked']} events")
     s, cust, _ = gw.req("GET", f"/api/forensics/evidence/{ev['id']}/custody")
@@ -159,9 +172,13 @@ def main() -> int:
         db.close()
     s, avp, _ = gw.req("GET", "/api/admin/activity/verify")
     check("activity chain (PHP verifier)", s == 200 and avp["valid"], f"{avp.get('checked')} events")
-    s, act, _ = gw.req("GET", "/api/admin/activity?username=investigator&category=download")
+    s, act, _ = gw.req("GET", f"/api/admin/activity?username={inv}&category=download")
     check("investigator's downloads visible to admin with SHA-256", s == 200 and act["total"] >= 2
           and all(len(i["content_sha256"] or "") == 64 for i in act["items"]), f"{act.get('total')} downloads")
+
+    if inv_id:
+        s, _, _ = gw.req("PATCH", f"/api/admin/users/{inv_id}", {"is_active": False})
+        check("temporary investigator account disabled again", s == 200)
 
     failed = [r for r in RESULTS if not r[1]]
     print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} interoperability checks passed")

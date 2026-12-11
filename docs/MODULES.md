@@ -7,7 +7,7 @@ Every module follows the same accuracy contract (spec §5):
 | `VERIFIED_SOURCE` | Taken unchanged from an authorized, attributable source (with licence/authority reference). |
 | `DERIVED` | Computed deterministically from verified inputs (e.g. eNB-ID from ECI). |
 | `ESTIMATED` | Inferred with uncertainty (e.g. crowdsourced tower position; precision radius shown). |
-| `SIMULATED` | Produced by a model or synthetic generator. **All bundled demo data are SIMULATED.** |
+| `SIMULATED` | Produced by a model or synthetic generator. CELLGUARD ships no pre-loaded data; simulators and benchmarks label everything they generate SIMULATED. |
 
 Missing values are stored and shown as `null` with a `missing_reason`, never as 0. Every analysis run
 records algorithm version, parameters, input hash and UTC time, so it can be reproduced.
