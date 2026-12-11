@@ -13,6 +13,9 @@ Fixes found with the first real Android phone (5G NR on an Indian network).
   unknown-cell alert is raised without a reference list.
 * **The "Reference cells" count included cells discovered by phones.** It now counts only imported or fetched
   reference cells, and "Cells seen live" ignores neighbours without an identity.
+* **The OpenCelliD key in `backend/.env` was found only if the engine was started from `backend/`.** The engine
+  now reads `backend/.env` by absolute path. When no key is loaded, Live Monitor says where to put it. The
+  project-root `.env` stays Docker-only and is deliberately not read by a local engine.
 * The measurement note now cites 3GPP TS 38.133 for 5G NR next to TS 36.133 for LTE. It also explains that a
   phone that stays in one place can only place a tower at its own position.
 

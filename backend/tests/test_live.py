@@ -417,3 +417,15 @@ def test_agent_drops_zero_identity_of_undecoded_neighbours():
         {"type": "nr", "registered": False, "nci": 0, "tac": 0, "pci": 781, "ss_rsrp": -118}], None, now=_now())
     assert out[0]["cell_identity"] == 10332207415 and out[0]["lac_tac"] == 31654
     assert out[1]["cell_identity"] is None and out[1]["lac_tac"] is None and out[1]["pci"] == 781
+
+
+def test_backend_env_file_is_found_from_any_directory(tmp_path, monkeypatch):
+    """The engine must read backend/.env even when started from another directory (regression)."""
+    from app.core import config
+    env_file = config.Settings.model_config["env_file"]
+    assert Path(env_file).is_absolute() and Path(env_file) == config.BASE_DIR / ".env"
+    f = tmp_path / ".env"
+    f.write_text("CELLGUARD_OPENCELLID_KEY=pk.test-key-123\n")
+    monkeypatch.chdir(tmp_path.parent)
+    monkeypatch.delenv("CELLGUARD_OPENCELLID_KEY", raising=False)
+    assert config.Settings(_env_file=f).opencellid_key == "pk.test-key-123"

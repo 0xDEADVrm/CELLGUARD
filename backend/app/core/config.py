@@ -30,7 +30,10 @@ def _dev_shared_secret(path: Path) -> str:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="CELLGUARD_", env_file=".env", extra="ignore")
+    # backend/.env, by absolute path so it is found whatever directory the engine is started from. The project-root
+    # .env is for Docker Compose only (production values) and is deliberately not read here.
+    model_config = SettingsConfigDict(env_prefix="CELLGUARD_", env_file=BASE_DIR / ".env", env_file_encoding="utf-8",
+                                      extra="ignore")
 
     env: str = "dev"  # dev | test | prod
     app_name: str = "CELLGUARD"

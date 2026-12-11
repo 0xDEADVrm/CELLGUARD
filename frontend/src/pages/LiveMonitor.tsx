@@ -144,6 +144,9 @@ python3 cellguard_agent.py --server ${server} ${created.kind === "phone" ? "phon
           </form>
           {ocid.result && <div className="mt-2"><Pill tone="green">imported {ocid.result.imported}, rejected {ocid.result.rejected} of {ocid.result.api.received}</Pill> <span className="text-xs text-slate-400">{ocid.result.attribution}</span></div>}
           <ErrorBox error={ocid.error} />
+          {st && !st.opencellid_configured && <div className="mt-2"><Note tone="warn">No OpenCelliD key is loaded. Add the line{" "}
+            <span className="mono">CELLGUARD_OPENCELLID_KEY=pk.…</span> to <span className="mono">backend/.env</span> (not the project-root .env,
+            which is for Docker), then stop and restart the engine (uvicorn). Docker: set it in the root .env and run docker compose up -d.</Note></div>}
           <p className="mt-2 text-xs text-slate-500">Areas up to 4 km² per request (e.g. 2 km × 2 km); split larger areas. Crowdsourced positions are labelled ESTIMATED with the reported range as precision. A loaded reference list enables the unknown-cell rule for that PLMN. Offline CSV files (cut to your area with tools/filter_opencellid.py) can be imported under Settings &amp; Admin → Data sources.</p>
         </Card>)}
     </Page>

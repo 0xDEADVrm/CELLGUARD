@@ -160,8 +160,9 @@ range as its precision.
 
 1. Create a free account at https://opencellid.org and copy your **access token**.
 2. Give it to the engine:
-   * locally: `export CELLGUARD_OPENCELLID_KEY=pk.…` (PowerShell: `$env:CELLGUARD_OPENCELLID_KEY="pk.…"`), then
-     restart `uvicorn`;
+   * locally: add the line `CELLGUARD_OPENCELLID_KEY=pk.…` to **`backend/.env`** (create the file if needed; not
+     the project-root `.env`, which is for Docker), or `export CELLGUARD_OPENCELLID_KEY=pk.…` in the engine's
+     terminal (PowerShell: `$env:CELLGUARD_OPENCELLID_KEY="pk.…"`), then stop and restart `uvicorn`;
    * Docker: set it in `.env`, then run `docker compose up -d`.
 3. Go to **Live Monitor → Reference towers from OpenCelliD**. The badge should say *API key configured*. Enter a
    box (min/max latitude and longitude) and press **Fetch area**.
