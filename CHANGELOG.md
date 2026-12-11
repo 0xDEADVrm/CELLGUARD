@@ -2,6 +2,10 @@
 
 ## 2.3.2 — 2026-12-11
 
+### Added
+* **`docs/DASHBOARD_GUIDE.md`** (and PDF): every page, button, field and menu of the dashboard and what it does,
+  with the role each action needs, how to read the results, and typical workflows.
+
 Fixes found with the first real Android phone (5G NR on an Indian network).
 
 ### Fixed
@@ -16,6 +20,9 @@ Fixes found with the first real Android phone (5G NR on an Indian network).
 * **The OpenCelliD key in `backend/.env` was found only if the engine was started from `backend/`.** The engine
   now reads `backend/.env` by absolute path. When no key is loaded, Live Monitor says where to put it. The
   project-root `.env` stays Docker-only and is deliberately not read by a local engine.
+* **Cell Information called every network a "3GPP test network code".** That note now appears only for the test
+  codes (MCC 001/999). A 5G cell identity is no longer split as if the gNB ID were always 24 bits: the page
+  explains that its length (22–32 bits) is set by the operator.
 * The measurement note now cites 3GPP TS 38.133 for 5G NR next to TS 36.133 for LTE. It also explains that a
   phone that stays in one place can only place a tower at its own position.
 

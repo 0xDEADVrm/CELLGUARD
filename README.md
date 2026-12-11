@@ -72,7 +72,7 @@ Full details are in [docs/TESTING_AND_ACCURACY.md](docs/TESTING_AND_ACCURACY.md)
 
 > **New here?** Follow the step-by-step **[STARTUP_GUIDE.md](STARTUP_GUIDE.md)**
 > ([PDF](docs/CELLGUARD_Startup_Guide.pdf)). It covers Windows, macOS and Linux, Docker, a first tour and
-> troubleshooting. The full project report is [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf).
+> troubleshooting. Every page and option is explained in [docs/DASHBOARD_GUIDE.md](docs/DASHBOARD_GUIDE.md). The full project report is [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf).
 > The explainer slides and video are in [docs/presentation/](docs/presentation/), and the whole project as one
 > download is [releases/CELLGUARD_v2.3.2.zip](releases/CELLGUARD_v2.3.2.zip).
 
@@ -186,6 +186,7 @@ cd ../frontend && npx tsc -p tsconfig.json && CELLGUARD_ADMIN_PASSWORD=… npm r
 | Document | Content |
 |---|---|
 | [STARTUP_GUIDE.md](STARTUP_GUIDE.md) / [PDF](docs/CELLGUARD_Startup_Guide.pdf) | installation and first run, step by step, with troubleshooting |
+| [docs/DASHBOARD_GUIDE.md](docs/DASHBOARD_GUIDE.md) / [PDF](docs/CELLGUARD_Dashboard_Guide.pdf) | every page, button, field and menu of the dashboard and what it does, with roles and workflows |
 | [docs/CELLGUARD_Project_Report.pdf](docs/CELLGUARD_Project_Report.pdf) | everything below in one 60-page PDF |
 | [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) | full project report: problem, objectives, scope, background, UI, limitations, future work, references |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | gateway + engine architecture, data flows, technology rationale, folder structure, phases |

@@ -9,7 +9,7 @@ interface CellDetail extends CellT { site: Site; pci_reuse: { cell_id: number; s
 
 function decodeIdentity(c: CellT) {
   if (c.rat === "4G") return `eNB ID ${Math.floor(c.cell_identity / 256)} · local cell ID ${c.cell_identity % 256} (ECI = eNB·256 + cell)`;
-  if (c.rat === "5G") return `gNB ID ${Math.floor(c.cell_identity / 4096)} (24-bit) · local cell ID ${c.cell_identity % 4096} (12-bit)`;
+  if (c.rat === "5G") return `NR cell identity (36-bit). The gNB ID length is set by the operator (22–32 bits), so the split is not unique; e.g. with a 24-bit gNB ID: gNB ${Math.floor(c.cell_identity / 4096)} · local cell ${c.cell_identity % 4096}`;
   return "Technology-specific identifier";
 }
 
@@ -29,7 +29,7 @@ export default function CellInfo() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Identity" right={<DataStatus s={c.data_status} />}>
             <KV rows={[
-              ["PLMN (MCC-MNC)", <span key="p">{c.plmn} <span className="text-xs text-slate-500">(3GPP test network code — not a real operator)</span></span>],
+              ["PLMN (MCC-MNC)", <span key="p">{c.plmn}{(c.mcc === "001" || c.mcc === "999") && <span className="text-xs text-slate-500"> (3GPP test network code — not a real operator)</span>}</span>],
               [c.area_code_kind, c.lac_tac],
               [c.identity_kind, <span key="i" className="mono">{c.cell_identity}</span>],
               ["Decoded", decodeIdentity(c)],

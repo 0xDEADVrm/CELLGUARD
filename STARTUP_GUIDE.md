@@ -200,6 +200,8 @@ Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md); phones and tower 
 
 ## 3. First tour (5 minutes)
 
+Every page, button and field is explained in [docs/DASHBOARD_GUIDE.md](docs/DASHBOARD_GUIDE.md) ([PDF](docs/CELLGUARD_Dashboard_Guide.pdf)).
+
 1. **Overview:** health of the gateway and engine, live sensors online, alert counts. On a new install most counts
    are 0 until sensors report.
 2. **Live Monitor:** your sensors, their latest cell observations and spectrum sweeps, refreshed every few seconds.
