@@ -27,7 +27,8 @@ git clone https://github.com/0xDEADVrm/cellguard.git
 cd cellguard
 ```
 
-Alternatively, download `CELLGUARD_v2.0.0.zip` from the repository's **Releases** page and unzip it.
+Without Git: on the GitHub repository page click **Code → Download ZIP**, unzip it and open the `cellguard`
+folder (it may be named `cellguard-main`).
 
 ---
 
