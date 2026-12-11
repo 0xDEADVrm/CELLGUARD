@@ -1,0 +1,95 @@
+# CELLGUARD v2 stack
+#
+#   browser ──TLS 1.3──▶ proxy (nginx, profile "tls") ──▶ edge (nginx: SPA + /api)
+#                                                         │ FastCGI
+#                                                         ▼
+#                                        gateway (Laravel 12 / PHP-FPM) ──HTTP + X-Gateway-Token──▶ engine (FastAPI)
+#                                                         │                                          │
+#                                                         └──────────── db (PostgreSQL 16 + PostGIS) ◀┘
+#   gateway and engine share the /data volume (evidence store, signing key, reports).
+#
+#   cp .env.example .env                                # then set real secrets
+#   docker compose up -d --build                        # http://127.0.0.1:8080 (loopback only)
+#   docker compose exec engine python -m app.seed       # first run: SIMULATED demo data + accounts
+#   docker compose --profile tls up -d                  # adds https://localhost:8443 (TLS 1.3 only)
+x-cellguard-common: &common
+  CELLGUARD_ENV: ${CELLGUARD_ENV:-prod}
+  CELLGUARD_JWT_SECRET: ${CELLGUARD_JWT_SECRET:?set CELLGUARD_JWT_SECRET in .env}
+  CELLGUARD_GATEWAY_TOKEN: ${CELLGUARD_GATEWAY_TOKEN:?set CELLGUARD_GATEWAY_TOKEN in .env}
+  CELLGUARD_EVIDENCE_DIR: /data/evidence
+  CELLGUARD_KEYS_DIR: /data/keys
+
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: cellguard
+      POSTGRES_USER: cellguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cellguard -d cellguard"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  engine:
+    build: {context: ., target: engine}
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      <<: *common
+      CELLGUARD_DATABASE_URL: postgresql+psycopg://cellguard:${POSTGRES_PASSWORD}@db:5432/cellguard
+      CELLGUARD_REPORT_DIR: /data/reports
+      CELLGUARD_ADMIN_PASSWORD: ${CELLGUARD_ADMIN_PASSWORD:?set CELLGUARD_ADMIN_PASSWORD in .env}
+      CELLGUARD_DEMO_PASSWORD: ${CELLGUARD_DEMO_PASSWORD:?set CELLGUARD_DEMO_PASSWORD in .env}
+      CELLGUARD_FRONTEND_DIST: ""
+    volumes: [appdata:/data]
+    networks: [backend]        # no published port: reachable only by the gateway
+
+  gateway:
+    build: {context: ., target: gateway}
+    depends_on:
+      engine: {condition: service_healthy}
+    environment:
+      <<: *common
+      APP_KEY: ${GATEWAY_APP_KEY:?set GATEWAY_APP_KEY in .env}
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_CHANNEL: stderr
+      SESSION_DRIVER: array
+      CACHE_STORE: file
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: cellguard
+      DB_USERNAME: cellguard
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      CELLGUARD_ENGINE_URL: http://engine:8000
+      TRUSTED_PROXIES: "*"     # only the edge container can reach PHP-FPM
+    volumes: [appdata:/data]
+    networks: [backend, edge]
+
+  edge:
+    build: {context: ., target: edge}
+    depends_on: [gateway]
+    ports: ["127.0.0.1:8080:8080"]   # loopback only; expose publicly via the TLS proxy
+    networks: [edge]
+
+  proxy:
+    profiles: [tls]
+    image: nginx:1.29-alpine
+    depends_on: [edge]
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+    ports: ["8443:8443"]
+    networks: [edge]
+
+volumes:
+  dbdata:
+  appdata:
+
+networks:
+  backend: {internal: true}   # database and engine are not reachable from outside
+  edge: {}

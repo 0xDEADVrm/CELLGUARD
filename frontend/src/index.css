@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+html, body, #root { height: 100%; }
+body { color: #e2e8f0; }
+.card { @apply rounded-xl border border-slate-800 bg-slate-900/70 p-4; }
+.btn { @apply inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50; }
+.btn-ghost { @apply inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-50; }
+.btn-danger { @apply inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-600; }
+.input { @apply w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-sm text-slate-100 outline-none focus:border-sky-500; }
+.label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400; }
+.tbl { @apply w-full text-left text-sm; }
+.tbl th { @apply border-b border-slate-800 px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400; }
+.tbl td { @apply border-b border-slate-800/60 px-2 py-1.5 align-top; }
+.mono { @apply font-mono text-xs break-all; }
+.leaflet-container { background: #0b1220; }

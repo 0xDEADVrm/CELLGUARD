@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+backend/data
+.env
+deploy/certs
+docs
+gateway/vendor
+gateway/.env
+gateway/storage/logs/*
+gateway/storage/framework/cache/data/*
+gateway/bootstrap/cache/*.php
+*.zip

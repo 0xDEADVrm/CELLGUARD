@@ -1,0 +1,314 @@
+# CELLGUARD — Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform
+
+**Project report, version 2.0.0 (11 December 2026)**
+
+| Companion document | Content |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | architecture, technology, DFDs, folder structure, phase mapping |
+| [GATEWAY.md](GATEWAY.md) | Laravel gateway: responsibilities, request flow, cross-language contracts, operations |
+| [MODULES.md](MODULES.md) | science, algorithms, inputs, assumptions, validation and limitations of all modules, incl. source localization |
+| [DATABASE.md](DATABASE.md) | schema and ER diagram (generated from code) |
+| [API.md](API.md) | 84 REST operations with minimum role and serving component (generated from code) |
+| [SECURITY.md](SECURITY.md) | threat model, controls, RBAC, hardening checklist |
+| [TESTING_AND_ACCURACY.md](TESTING_AND_ACCURACY.md) | test methodology and every measured accuracy figure |
+| [LEGAL_AND_ETHICS.md](LEGAL_AND_ETHICS.md) | Indian legal framework, items needing professional verification |
+
+---
+
+## 1. Introduction
+
+Cellular networks are critical infrastructure. Understanding how they are laid out, how radio signals behave,
+whether a link is secure, and whether something unusual is happening needs skills from telecommunications,
+signal processing, cryptography, machine learning and digital forensics. These are usually taught and tooled
+separately. CELLGUARD brings them into one explainable, research-oriented platform that is safe to use: everything it
+ships with is synthetic or isolated, and every number it shows carries its provenance and uncertainty.
+
+## 2. Problem statement
+
+* Students and defenders lack a **single environment** in which network metadata, RF behaviour, spectrum,
+  link security, anomaly detection and evidence handling can be studied together, end to end.
+* Many hobby and academic tools present **estimates as facts**: crowdsourced tower positions shown as exact,
+  anomaly scores shown as "attack probability", or accuracy claims with no reproducible test.
+* Practical security training on cellular threats (rogue cells, downgrades, MITM) is hard to do **lawfully**. Real
+  experiments would require transmission, interception or subscriber data, which are prohibited without authorization.
+* Forensic workflows in research settings often lack **integrity controls**: hashing, chain of custody and
+  tamper-evident logs.
+
+## 3. Objectives
+
+1. Visualise cellular infrastructure and identifiers with correct 3GPP semantics and explicit data status.
+2. Compute and explain RSRP, RSRQ, SINR and RSSI faithfully to 3GPP definitions, with quantified estimator error.
+3. Provide spectrum analysis (Welch PSD, STFT, noise floor, occupancy, emission detection) validated against ground truth.
+4. Simulate propagation, polarization and multipath with models that enforce their validity ranges.
+5. Demonstrate modern authenticated encryption, key agreement, signatures and replay protection using only vetted
+   libraries.
+6. Detect MITM and network-security indicators in an isolated lab, using real TLS 1.3 on loopback.
+7. Detect anomalies with transparent rules plus unsupervised ML, evaluated with a held-out protocol, CIs and latency.
+8. Offer repeatable attack/defense scenarios with expected-versus-observed detection.
+9. Manage forensic evidence with SHA-256, write-once storage, hash-chained custody and audit, and signed exports.
+10. Report everything through a unified alert center and downloadable reports.
+11. **(v2)** Trace an anomalous transmitter detected by three or more towers back to an estimated position, with an
+    uncertainty that is validated against the Cramér–Rao bound. Locate transmitters, never people.
+12. **(v2)** Serve the platform through a Laravel gateway without losing the Python engine's validated accuracy,
+    keeping hash chains, tokens and password hashes byte-compatible between the two languages.
+
+## 4. Scope
+
+**In scope:** software-only analysis of synthetic data, authorized public metadata (OpenCelliD format) and
+authorized receive-only IQ recordings; an isolated lab; single-organisation deployment with RBAC.
+
+**Out of scope, by design:** RF transmission, jamming, spoofing, rogue base stations, interception, real subscriber
+identifiers, operator-database access, decoding of user content, offensive tooling.
+
+## 5. Existing-system limitations
+
+| Typical existing tools | Limitation | CELLGUARD response |
+|---|---|---|
+| Cell-tower map sites and apps | Positions are crowdsourced estimates shown as points; PCI is often confused with cell identity | Precision circles, ESTIMATED labels, identity decomposition (ECI/NCI vs PCI) |
+| SDR spectrum tools | Raw plots with no calibrated noise floor, uncertainty or ground-truth validation | χ²-corrected noise floor with uncertainty, validated estimators, recorded provenance |
+| RF calculators | Use models outside their validity range without warning | Validity enforced; warnings surfaced |
+| IMSI-catcher detector apps | Heuristics without published evaluation; alarming labels | Rules plus ML with a published held-out evaluation; "observation, not verdict" |
+| Generic SIEMs | Not cellular-aware; no RF context | Cellular-specific features (digital-twin residuals) and RF alerts in one schema |
+| Ad-hoc forensic folders | No hashing, custody or tamper evidence | SHA-256, write-once storage, hash chains, signed bundles, independent verifier |
+| Direction-finding / TDOA tools | Proprietary; a single position, often without an honest uncertainty; ambiguities hidden | Open ML solver with CRLB-validated covariance, 95% ellipse, χ² consistency test, explicit ambiguity reporting, all labelled ESTIMATED/SIMULATED |
+
+## 6. Proposed system
+
+A modular platform with ten modules plus source localization, a 16-section dashboard, a validation suite and a
+reproducible evaluation. It runs as a Laravel 12 gateway, a Python/FastAPI scientific engine, React and PostGIS.
+Key design principles:
+
+* **Data-status labelling:** VERIFIED_SOURCE / DERIVED / ESTIMATED / SIMULATED.
+* **Null over zero** for missing data.
+* **Versioned, reproducible analyses**, with algorithm version, parameters, input hash and seed recorded.
+* **Explainability:** every alert has a reason, evidence and a recommended action.
+* **Safety by construction:** no transmit or intercept code paths exist.
+
+## 7. Literature & technical background
+
+* **Cellular identifiers and measurements.** 3GPP TS 23.003 (numbering and identities); TS 36.214 and TS 38.215
+  (RSRP/RSRQ/RSSI/SINR definitions); TS 36.101 and TS 38.104 (EARFCN, NR-ARFCN rasters); TS 36.133 (measurement accuracy).
+* **Spectrum estimation.** Welch (1967), the averaged modified periodogram; Harris (1978), windows and scalloping;
+  order-statistic noise estimation with χ² statistics of averaged periodograms; Hann-window frequency interpolation
+  (magnitude-ratio estimators: Grandke 1983, Jain et al. 1979).
+* **Propagation.** Friis free-space equation; Hata (1980) empirical formulas for Okumura's measurements; COST-231
+  extension (1999); 3GPP TR 38.901 channel model; Rappaport, *Wireless Communications*; Goldsmith,
+  *Wireless Communications* (two-ray, shadowing).
+* **Polarization.** Jones calculus; Balanis, *Antenna Theory* §2.12 (polarization loss factor).
+* **Fading.** Clarke (1968) and Jakes (1974) models; sum-of-sinusoids simulators (Pop & Beaulieu 2001); ITU-R M.1225
+  power-delay profiles.
+* **Rogue base stations.** Research on IMSI catchers and fake base stations shows that indicators such as unknown
+  identities, downgrade to 2G, absent neighbour lists and null ciphering are individually weak and must be
+  corroborated. Examples: Dabrowski et al. 2014, "IMSI-Catch Me If You Can"; Shaik et al. 2016; Li et al. 2017
+  "FBS-Radar".
+* **Anomaly detection.** Liu, Ting & Zhou (2008) Isolation Forest; Breunig et al. (2000) LOF; Schölkopf et al.
+  (2001) One-Class SVM; Chandola, Banerjee & Kumar (2009) survey.
+* **Cryptography.** NIST SP 800-38D (GCM), RFC 8439 (ChaCha20-Poly1305), RFC 7748 (X25519), RFC 5869 (HKDF),
+  RFC 8032 (Ed25519), RFC 8446 (TLS 1.3), RFC 4303 (anti-replay window), RFC 9106 (Argon2), RFC 7914 (scrypt, legacy), RFC 5280 (X.509).
+* **Emitter localization.** Knapp & Carter (1976), the generalized cross-correlation with phase transform; Chan &
+  Ho (1994) and Smith & Abel (1987), closed-form/spherical-intersection TDOA solutions; Torrieri (1984), statistical
+  theory of passive location; Kay, *Fundamentals of Statistical Signal Processing: Estimation Theory* (CRLB, ML);
+  ITU-R *Handbook on Spectrum Monitoring* (2011), TDOA, AoA and hybrid geolocation for interference hunting.
+* **Digital forensics.** NIST SP 800-86 (integrating forensics into incident response); ISO/IEC 27037 (identification,
+  collection and preservation of digital evidence); Bharatiya Sakshya Adhiniyam, 2023 §63.
+
+## 8. System architecture
+
+See [ARCHITECTURE.md](ARCHITECTURE.md): component diagram, technology purposes, communication, DFD levels 0–1,
+pipelines, evidence sequence diagram, folder structure and phase mapping. [GATEWAY.md](GATEWAY.md) explains the v2
+split:
+* the Laravel gateway owns identity, RBAC, users, audit, alerts and the forensic workflow;
+* the private Python engine owns all numerical work;
+* the two share one database, one evidence store, the same JWT and Argon2id formats, and hash chains that verify
+  byte-for-byte in both languages.
+
+## 9. Module-wise explanation, algorithms & mathematics
+
+See [MODULES.md](MODULES.md). It covers, for every module, the principle, inputs, implementation, validation and
+limitations. The key equations are summarised here:
+
+| Topic | Equation |
+|---|---|
+| RSRQ | RSRQ = N·RSRP / RSSI |
+| Thermal noise | N = −174 dBm/Hz + 10 log₁₀ B + NF |
+| Free space | FSPL = 20 log₁₀(4πdf/c) = 32.4478 + 20 log d_km + 20 log f_MHz |
+| Okumura–Hata (urban) | L = 69.55 + 26.16 log f − 13.82 log h_b − a(h_m) + (44.9 − 6.55 log h_b) log d |
+| COST-231 | L = 46.3 + 33.9 log f − 13.82 log h_b − a(h_m) + (44.9 − 6.55 log h_b) log d + C_m |
+| Sector antenna | G(φ) = G_max − min(12(φ/φ₃dB)², A_m) |
+| Polarization | PLF = \|ê_w · ê_a*\|²; linear: cos²θ |
+| Doppler | f_D = v f / c |
+| Welch noise floor | P̂ = q_p · 2K / χ²_{2K}(p), with K the effective number of segments |
+| Hann interpolation | δ = 2(\|X₊\| − \|X₋\|) / (\|X₋\| + 2\|X₀\| + \|X₊\|) |
+| Shannon bound | C = B log₂(1 + SINR) |
+| Hash chain | h_i = SHA-256(h_{i−1} ‖ canonical(event_i)) |
+| GCC-PHAT | R(τ) = F⁻¹{ X₁X₂* / \|X₁X₂*\| } over the emission band; τ̂ = argmax, parabolic refinement |
+| TDOA CRLB | σ_τ = √(3 / (π² T B³ G)), G = S₁S₂/(1+S₁+S₂) |
+| TDOA model | c·τ_i1 = ‖x − s_i‖ − ‖x − s_1‖ |
+| ML position | x̂ = argmin Σ rᵀ W r over TDOA, RSS (P₀ profiled out) and bearing residuals |
+| Uncertainty | Cov(x̂) ≈ (JᵀWJ)⁻¹; 95% ellipse semi-axes √(5.991 λ_i) |
+| Metrics | P = TP/(TP+FP), R = TP/(TP+FN), F1 = 2PR/(P+R), FPR = FP/(FP+TN), FNR = FN/(FN+TP) |
+
+## 10. Database design
+
+18 tables: users; network sources, sites, cells and measurements; captures and analysis runs; alerts; lab runs and
+test identities; localization runs; cases, evidence, notes and custody; audit; model registry; settings. The Python
+engine owns the schema. The Laravel gateway uses the same tables without migrations of its own. Every observation has
+provenance and data status, and measurement values are nullable with a `missing_reason`. On PostGIS, site and probe
+geographies are GiST-indexed, and audit and custody tables are append-only via triggers. See [DATABASE.md](DATABASE.md).
+
+## 11. API documentation
+
+84 REST operations under `/api`, JSON, JWT bearer auth, role checked per endpoint. 20 are implemented natively in
+Laravel; the rest are forwarded to the engine. See [API.md](API.md). The interactive Swagger UI is at `/api/docs`
+in non-production modes.
+
+## 12. UI design
+
+A dark, high-contrast analyst theme with a persistent 16-item sidebar. Every page follows the same pattern:
+
+* **Title and one-line purpose.**
+* **Safety or interpretation note** where relevant (e.g. "an anomaly score is not a probability of attack").
+* **Input controls → results:** stat tiles, interactive Plotly charts, tables.
+* **Method / data-status card:** algorithm, version, parameters, source, timestamp, uncertainty.
+
+Data-status pills (SIMULATED, ESTIMATED, VERIFIED SOURCE, DERIVED) appear next to results. Controls the user's role
+cannot use are hidden, and the server enforces the role anyway.
+
+| # | Section | Screenshot |
+|---|---|---|
+| 1 | Overview Dashboard | ![overview](screenshots/01-overview.png) |
+| 2 | Cellular Tower Map | ![map](screenshots/02-tower-map.png) |
+| 3 | Cell Information | ![cell](screenshots/03-cell-info.png) |
+| 4 | Signal Analytics | ![signal](screenshots/04-signal-analytics.png) |
+| 5 | Frequency Monitor | ![spectrum](screenshots/05-frequency-monitor.png) |
+| 6 | RF Simulator | ![rf](screenshots/06-rf-simulator.png) |
+| 7 | Polarization Analysis | ![pol](screenshots/07-polarization.png) |
+| 8 | Encryption Center | ![crypto](screenshots/08-encryption-center.png) |
+| 9 | MITM & Security Monitor | ![security](screenshots/09-security-monitor.png) |
+| 10 | AI Anomaly Detection | ![anomaly](screenshots/10-anomaly-detection.png) |
+| 11 | Source Localization (v2) | ![localization](screenshots/16-source-localization.png) |
+| 12 | Attack & Defense Lab | ![lab](screenshots/11-attack-defense-lab.png) |
+| 13 | Digital Forensics | ![forensics](screenshots/12-forensics.png) |
+| 14 | Alert Center | ![alerts](screenshots/13-alert-center.png) |
+| 15 | Reports | ![reports](screenshots/14-reports.png) |
+| 16 | Settings & Administration | ![admin](screenshots/15-admin.png) |
+
+*(Map tiles are blank in the screenshots because the build environment had no access to the OpenStreetMap tile
+servers. Markers and overlays are rendered by the application.)*
+
+## 13. Security architecture
+
+See [SECURITY.md](SECURITY.md). It covers Argon2id passwords shared by PHP and Python, the gateway-only engine
+(internal network plus a shared gateway token), short JWTs, lockout and rate limiting, hierarchical RBAC,
+the hash-chained audit, write-once evidence, signed exports, a TLS 1.3-only proxy, security headers and CSP,
+fail-closed production configuration, and an unprivileged container.
+
+## 14. Testing methodology & accuracy evaluation
+
+See [TESTING_AND_ACCURACY.md](TESTING_AND_ACCURACY.md). Headline, all reproducible:
+
+* 86/86 Python tests pass on SQLite and on PostgreSQL + PostGIS; 24/24 Laravel tests pass.
+* 15/15 live gateway↔engine interoperability checks pass on SQLite, on PostgreSQL, and on nginx → PHP-FPM in prod
+  mode. 120 concurrent mixed PHP/Python audit writes leave a valid chain.
+* 33/33 scientific validation checks pass; 12/12 lab scenarios pass; the Playwright E2E test passes through the gateway.
+* Source localization: the solver reaches the CRLB (RMSE 8.09 m vs 8.15 m), and its 95% ellipse covers the truth
+  94.7% of the time. End-to-end from simulated IQ at 3 towers: median 8.5 m (flat channel), 38.7 m (Vehicular-A
+  multipath).
+* Spectrum: tone frequency RMSE 0.029 Hz; noise floor RMSE ≤ 0.032 dB (bursty TDMA: +1.17 dB, a known limitation);
+  occupancy MAE 0.016.
+* LTE measurement estimators: RMSE RSRP 0.106, RSSI 0.046, RSRQ 0.117, SINR 0.271 dB (AWGN).
+* Detection, synthetic held-out test: rules OR LOF gives precision 0.989, recall 0.891, F1 0.937
+  (95% CI 0.907–0.962), FPR 0.43%, FNR 10.9%, event detection 96%, latency p90 4 s.
+
+## 15. Legal & ethical considerations
+
+See [LEGAL_AND_ETHICS.md](LEGAL_AND_ETHICS.md). It covers the Telecommunications Act 2023, the IT Act 2000,
+DPDP Act 2023 and Rules 2025, Bharatiya Sakshya Adhiniyam 2023 §63, BNSS 2023 and DoT/TRAI/WPC. It lists the items
+that need professional verification before any real-world use.
+
+## 16. Limitations
+
+1. **Synthetic evaluation.** Detection metrics come from a synthetic benchmark generated by the project itself.
+   Field performance is unknown.
+2. **Bursty TDMA noise floor** is biased by +1.17 dB.
+3. **Noise-rise masking.** Rises under 20 dB are hard to see on interference-limited links; event recall is 0.80.
+4. **Measurement-estimator validation is AWGN only**: no fading or UE impairments.
+5. **Empirical propagation models** are median predictions, with no terrain or ray tracing.
+6. **Crowdsourced tower positions** are estimates; the MNC leading-zero ambiguity remains in the OpenCelliD format.
+7. **SQLite mode** has no DB-level append-only enforcement (application hash chains still detect tampering). Use
+   PostgreSQL for anything beyond a demo.
+8. The **rate limiter** is in-process, and the **JWT is stored in `sessionStorage`**. See SECURITY.md for production
+   alternatives.
+9. The signing key is file-based, and **time comes from the host clock**.
+10. The MITM lab uses in-process toy services rather than a Mininet/Containerlab network topology.
+11. `docker compose` was not executed in the build environment, which had no Docker daemon. Its individual steps were
+    verified.
+12. The JavaScript bundle is large (about 5 MB, mostly Plotly). Code-splitting is future work.
+13. **Source localization is validated on simulated signals only.** Real accuracy depends on tower clock
+    synchronization, non-line-of-sight bias and geometry, and must be measured against surveyed reference
+    transmitters. Bearings are simulated. Three-sensor TDOA can be ambiguous, and this is reported rather than
+    guessed. Below about −20 dB SNR, time-delay estimation breaks down.
+14. **Two-language backend.** On SQLite (local development) the gateway and engine cannot share a chain lock. Use
+    PostgreSQL for multi-user work. Docker images were not built in the development environment; the production
+    path itself (nginx → PHP-FPM → engine, prod mode, PostgreSQL) was tested.
+
+## 17. Future enhancements
+
+* Evaluate detectors on authorized, labelled field datasets (e.g. drive tests with consent), and add calibration
+  and drift monitoring.
+* Gate-aware noise-floor estimation for TDMA/bursty signals.
+* A fading and UE-impairment model in the measurement validation; NR SS-RSRP / CSI-RSRP variants.
+* Terrain-aware propagation (SRTM DEM) and ray tracing for small areas.
+* A Containerlab-based optional network lab; PCAP ingestion from lab captures only.
+* OIDC/SSO with MFA; HSM/KMS key custody; RFC 3161 trusted timestamps on manifests.
+* Supervised classifiers once labelled data exist; SHAP-style feature attributions per alert.
+* Code-split the frontend; offline map tiles; i18n (Hindi and regional languages).
+* Localization: NLOS-robust estimators (e.g. residual weighting or identification), FDOA for moving emitters,
+  tracking with a Kalman filter, calibration against reference transmitters, and ingestion of real time-stamped IQ
+  from authorized monitoring receivers (e.g. SigMF files).
+* Gateway: move PDF rendering and bundle signing to PHP (libsodium is already in use) to reduce engine coupling;
+  Redis-backed rate limiting; OIDC in Laravel.
+
+## 18. Conclusion
+
+CELLGUARD delivers all ten specified modules in one platform. Version 2 adds reverse signal tracing of anomalous
+transmitters and a Laravel gateway. The platform is runnable, tested and documented, and
+it keeps accuracy honest: each estimator is validated against known truth with published tolerances, each detector
+is evaluated on held-out data with confidence intervals, and every result is labelled with its data status. The
+platform is safe by construction, with no transmit, intercept or subscriber-data paths. It provides a sound base for
+teaching and for defensive research, and for extension to authorized field data after the legal steps in
+LEGAL_AND_ETHICS.md are completed.
+
+## 19. References
+
+1. 3GPP TS 23.003, *Numbering, addressing and identification*.
+2. 3GPP TS 36.214, *E-UTRA; Physical layer; Measurements*; TS 38.215, *NR; Physical layer measurements*.
+3. 3GPP TS 36.101 / TS 38.104, *UE / BS radio transmission and reception*; TS 36.133, *Requirements for support of radio resource management*.
+4. 3GPP TR 38.901, *Study on channel model for frequencies from 0.5 to 100 GHz*; TR 36.814.
+5. P. D. Welch, "The use of FFT for the estimation of power spectra", *IEEE Trans. Audio Electroacoust.*, 1967.
+6. F. J. Harris, "On the use of windows for harmonic analysis with the DFT", *Proc. IEEE*, 1978.
+7. M. Hata, "Empirical formula for propagation loss in land mobile radio services", *IEEE Trans. Veh. Technol.*, 1980.
+8. COST Action 231, *Digital mobile radio towards future generation systems*, final report, 1999.
+9. T. S. Rappaport, *Wireless Communications: Principles and Practice*, 2nd ed.
+10. A. Goldsmith, *Wireless Communications*, Cambridge University Press, 2005.
+11. C. A. Balanis, *Antenna Theory: Analysis and Design*, 4th ed.
+12. R. H. Clarke, "A statistical theory of mobile-radio reception", *Bell Syst. Tech. J.*, 1968; W. C. Jakes, *Microwave Mobile Communications*, 1974.
+13. ITU-R M.1225, *Guidelines for evaluation of radio transmission technologies for IMT-2000*.
+14. F. T. Liu, K. M. Ting, Z.-H. Zhou, "Isolation Forest", ICDM 2008.
+15. M. M. Breunig et al., "LOF: Identifying density-based local outliers", SIGMOD 2000.
+16. B. Schölkopf et al., "Estimating the support of a high-dimensional distribution", *Neural Computation*, 2001.
+17. V. Chandola, A. Banerjee, V. Kumar, "Anomaly detection: A survey", *ACM Computing Surveys*, 2009.
+18. A. Dabrowski et al., "IMSI-Catch Me If You Can: IMSI-Catcher-Catchers", ACSAC 2014.
+19. Z. Li et al., "FBS-Radar: Uncovering fake base stations at scale in the wild", NDSS 2017.
+20. NIST SP 800-38D (GCM); RFC 8439; RFC 7748; RFC 5869; RFC 8032; RFC 8446; RFC 4303; RFC 7914; RFC 5280.
+21. NIST SP 800-86, *Guide to integrating forensic techniques into incident response*; ISO/IEC 27037:2012.
+22. Telecommunications Act, 2023; Information Technology Act, 2000; Digital Personal Data Protection Act, 2023 and DPDP Rules, 2025; Bharatiya Sakshya Adhiniyam, 2023; Bharatiya Nagarik Suraksha Sanhita, 2023 (Government of India).
+23. OpenCelliD (Unwired Labs), CC BY-SA 4.0 cell-tower database format.
+24. C. H. Knapp, G. C. Carter, "The generalized correlation method for estimation of time delay", *IEEE Trans. ASSP*, 1976.
+25. Y. T. Chan, K. C. Ho, "A simple and efficient estimator for hyperbolic location", *IEEE Trans. Signal Process.*, 1994.
+26. J. O. Smith, J. S. Abel, "Closed-form least-squares source location estimation from range-difference measurements", *IEEE Trans. ASSP*, 1987.
+27. D. J. Torrieri, "Statistical theory of passive location systems", *IEEE Trans. Aerosp. Electron. Syst.*, 1984.
+28. S. M. Kay, *Fundamentals of Statistical Signal Processing, Vol. I: Estimation Theory*, Prentice Hall, 1993.
+29. ITU-R, *Handbook on Spectrum Monitoring*, 2011 edition.
+30. NIMA TR8350.2, *Department of Defense World Geodetic System 1984*.
+31. RFC 9106, *Argon2 Memory-Hard Function for Password Hashing*; Laravel 12 documentation (laravel.com/docs/12.x).

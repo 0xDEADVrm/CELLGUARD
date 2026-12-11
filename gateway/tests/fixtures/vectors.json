@@ -1,0 +1,176 @@
+{
+  "canonical": [
+    {
+      "value": {},
+      "canonical": "{}"
+    },
+    {
+      "value": [],
+      "canonical": "[]"
+    },
+    {
+      "value": {
+        "b": 1,
+        "a": [
+          1,
+          2,
+          {
+            "z": null,
+            "y": true
+          }
+        ]
+      },
+      "canonical": "{\"a\":[1,2,{\"y\":true,\"z\":null}],\"b\":1}"
+    },
+    {
+      "value": "path/with/slashes",
+      "canonical": "\"path/with/slashes\""
+    },
+    {
+      "value": "naïve café — ✓ 𝄞",
+      "canonical": "\"na\\u00efve caf\\u00e9 \\u2014 \\u2713 \\ud834\\udd1e\""
+    },
+    {
+      "value": "ctrl\n\t\"q\"\\\u0001",
+      "canonical": "\"ctrl\\n\\t\\\"q\\\"\\\\\\u0001\\u007f\""
+    },
+    {
+      "value": 0,
+      "canonical": "0"
+    },
+    {
+      "value": -17,
+      "canonical": "-17"
+    },
+    {
+      "value": 9007199254740993,
+      "canonical": "9007199254740993"
+    },
+    {
+      "value": 1.0,
+      "canonical": "1.0"
+    },
+    {
+      "value": 0.1,
+      "canonical": "0.1"
+    },
+    {
+      "value": -2.5,
+      "canonical": "-2.5"
+    },
+    {
+      "value": 1e+16,
+      "canonical": "1e+16"
+    },
+    {
+      "value": 1.5e-07,
+      "canonical": "1.5e-07"
+    },
+    {
+      "value": 1e-05,
+      "canonical": "1e-05"
+    },
+    {
+      "value": 123456.789,
+      "canonical": "123456.789"
+    },
+    {
+      "value": {
+        "nested": {
+          "empty": {},
+          "list": [],
+          "deep": {
+            "k": [
+              0.25,
+              "x"
+            ]
+          }
+        }
+      },
+      "canonical": "{\"nested\":{\"deep\":{\"k\":[0.25,\"x\"]},\"empty\":{},\"list\":[]}}"
+    },
+    {
+      "value": {
+        "10": "a",
+        "9": "b",
+        "B": 1,
+        "a": 2
+      },
+      "canonical": "{\"10\":\"a\",\"9\":\"b\",\"B\":1,\"a\":2}"
+    }
+  ],
+  "audit_chain": [
+    {
+      "record": {
+        "actor": "admin",
+        "action": "test_action",
+        "object_type": "case_record",
+        "object_id": null,
+        "outcome": "success",
+        "detail": {},
+        "ts": "2026-12-11T09:30:00Z"
+      },
+      "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "05e4334e54e54e7340c1d37d0154a77c58f7da9b1b3212f2e427705847ed0a40",
+      "ts_iso": "2026-12-11T09:30:00Z",
+      "ts_sqlite": "2026-12-11 09:30:00.000000"
+    },
+    {
+      "record": {
+        "actor": "admin",
+        "action": "test_action",
+        "object_type": "case_record",
+        "object_id": "2",
+        "outcome": "success",
+        "detail": {
+          "ip": "127.0.0.1"
+        },
+        "ts": "2026-12-11T09:30:00.123456Z"
+      },
+      "previous": "05e4334e54e54e7340c1d37d0154a77c58f7da9b1b3212f2e427705847ed0a40",
+      "hash": "21ba3595bd2e0211fb49159599da75eb946858ad4f4ebe4f9cb7481d2c20ba40",
+      "ts_iso": "2026-12-11T09:30:00.123456Z",
+      "ts_sqlite": "2026-12-11 09:30:00.123456"
+    },
+    {
+      "record": {
+        "actor": "admin",
+        "action": "test_action",
+        "object_type": "case_record",
+        "object_id": "3",
+        "outcome": "success",
+        "detail": {
+          "match": false,
+          "score": 0.25
+        },
+        "ts": "2026-12-11T09:30:00.123456Z"
+      },
+      "previous": "21ba3595bd2e0211fb49159599da75eb946858ad4f4ebe4f9cb7481d2c20ba40",
+      "hash": "c40d13211e628893d4613870522f7da82e12d13ec3a134a3999a891a4bfc61ee",
+      "ts_iso": "2026-12-11T09:30:00.123456Z",
+      "ts_sqlite": "2026-12-11 09:30:00.123456"
+    }
+  ],
+  "custody": {
+    "record": {
+      "evidence_id": 7,
+      "actor": "investigator",
+      "action": "acquired",
+      "ts": "2026-12-11T09:30:00.123456Z",
+      "notes": "Acquired via upload; stored read-only",
+      "hash_at_event": "abababababababababababababababababababababababababababababababab"
+    },
+    "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+    "hash": "b2611a032b5ee5799ecc7652db3b51f3fee4169d1cf038a313c0bc71f663c860"
+  },
+  "jwt": {
+    "secret": "vector-secret-0123456789abcdef0123456789",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhbmFseXN0Iiwicm9sZSI6ImFuYWx5c3QiLCJpYXQiOjE3NjUwMDAwMDAsImV4cCI6NDEwMjQ0NDgwMCwiaXNzIjoiY2VsbGd1YXJkIn0.2wywmU4f6JOXoP9iEq7fK8sdyQpaKtjHRs40JNC7Qj8",
+    "sub": "analyst",
+    "role": "analyst"
+  },
+  "argon2id": {
+    "password": "Vector-Password-42",
+    "hash": "$argon2id$v=19$m=65536,t=4,p=1$BUeuPrMqqMqbQFlRB0dPLw$KB94AphmKGBoLbMc02tURTqhyaFK49hndQKeXlEeRc4"
+  }
+}

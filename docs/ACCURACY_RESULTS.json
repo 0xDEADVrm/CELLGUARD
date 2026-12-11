@@ -1,0 +1,1038 @@
+{
+  "validation": {
+    "sections": {
+      "fft_frequency_power": {
+        "bin_spacing_hz": 468.75,
+        "frequency_error_hz": {
+          "n": 200,
+          "mae": 0.018280978427792433,
+          "rmse": 0.028888159122283794,
+          "bias": -0.0011844209072296508,
+          "max_abs": 0.14164318330585957
+        },
+        "frequency_error_bins_rmse": 6.162807279420542e-05,
+        "power_error_db": {
+          "n": 200,
+          "mae": 0.0005974214822289525,
+          "rmse": 0.0009008249176278566,
+          "bias": -0.0001588850435546263,
+          "max_abs": 0.004681870691847223
+        },
+        "conditions": "200 random tones, SNR(density) 70-95 dB, Hann, N=4096, Welch K=31",
+        "checks": [
+          {
+            "check": "tone frequency RMSE < 0.01 bin",
+            "passed": true,
+            "tolerance": "4.69 Hz",
+            "result": 0.028888159122283794,
+            "reference": 0
+          },
+          {
+            "check": "tone power within 0.2 dB (max)",
+            "passed": true,
+            "tolerance": "0.2 dB",
+            "result": 0.004681870691847223,
+            "reference": 0
+          }
+        ]
+      },
+      "fft_low_snr_characterisation": {
+        "peak_snr_15dB": {
+          "detected_fraction": 1.0,
+          "frequency_error_hz": {
+            "n": 100,
+            "mae": 12.053600839878492,
+            "rmse": 15.334685946814727,
+            "bias": 1.0268883815713343,
+            "max_abs": 38.06423285626806
+          }
+        },
+        "peak_snr_25dB": {
+          "detected_fraction": 1.0,
+          "frequency_error_hz": {
+            "n": 100,
+            "mae": 2.2168837386521045,
+            "rmse": 2.944578183200198,
+            "bias": -0.11209766993648372,
+            "max_abs": 10.650426781270653
+          }
+        }
+      },
+      "noise_floor": {
+        "two_tones": {
+          "n": 60,
+          "mae": 0.02193504990719409,
+          "rmse": 0.026311929473960178,
+          "bias": 0.0032051398183189877,
+          "max_abs": 0.07170107815611004,
+          "reported_uncertainty_db_mean": 0.06289049847776512,
+          "empirical_std_db": 0.026115985744131508
+        },
+        "clean_lte_1p4": {
+          "n": 60,
+          "mae": 0.026382754461308857,
+          "rmse": 0.03233162259937363,
+          "bias": 0.00638652749714339,
+          "max_abs": 0.07693925676352364,
+          "reported_uncertainty_db_mean": 0.06289049847776512,
+          "empirical_std_db": 0.03169457503164476
+        },
+        "wideband_noise_rise": {
+          "n": 60,
+          "mae": 0.02657794425920604,
+          "rmse": 0.03232156622874035,
+          "bias": 0.005841253443672419,
+          "max_abs": 0.07765125534967865,
+          "reported_uncertainty_db_mean": 0.06289049847776512,
+          "empirical_std_db": 0.031789359881659054
+        },
+        "narrowband_spur": {
+          "n": 60,
+          "mae": 0.02638314875990299,
+          "rmse": 0.032331696743922625,
+          "bias": 0.006386735304672205,
+          "max_abs": 0.07693893359115123,
+          "reported_uncertainty_db_mean": 0.06289049847776512,
+          "empirical_std_db": 0.03169460879217521
+        },
+        "bursty_channel": {
+          "n": 60,
+          "mae": 1.1722237971701006,
+          "rmse": 1.1830509344455824,
+          "bias": 1.1722237971701006,
+          "max_abs": 1.6292492710561248,
+          "reported_uncertainty_db_mean": 0.044230112626352056,
+          "empirical_std_db": 0.15968995848417172,
+          "note": "known limitation: gating splatter biases the floor upward; see docs/TESTING_AND_ACCURACY.md"
+        },
+        "checks": [
+          {
+            "check": "noise floor (two_tones) |bias|<0.15 dB, RMSE<0.2 dB",
+            "passed": true,
+            "tolerance": "0.15/0.2 dB",
+            "result": {
+              "n": 60,
+              "mae": 0.02193504990719409,
+              "rmse": 0.026311929473960178,
+              "bias": 0.0032051398183189877,
+              "max_abs": 0.07170107815611004,
+              "reported_uncertainty_db_mean": 0.06289049847776512,
+              "empirical_std_db": 0.026115985744131508
+            },
+            "reference": 0
+          },
+          {
+            "check": "noise floor (clean_lte_1p4) |bias|<0.15 dB, RMSE<0.2 dB",
+            "passed": true,
+            "tolerance": "0.15/0.2 dB",
+            "result": {
+              "n": 60,
+              "mae": 0.026382754461308857,
+              "rmse": 0.03233162259937363,
+              "bias": 0.00638652749714339,
+              "max_abs": 0.07693925676352364,
+              "reported_uncertainty_db_mean": 0.06289049847776512,
+              "empirical_std_db": 0.03169457503164476
+            },
+            "reference": 0
+          },
+          {
+            "check": "noise floor (wideband_noise_rise) |bias|<0.15 dB, RMSE<0.2 dB",
+            "passed": true,
+            "tolerance": "0.15/0.2 dB",
+            "result": {
+              "n": 60,
+              "mae": 0.02657794425920604,
+              "rmse": 0.03232156622874035,
+              "bias": 0.005841253443672419,
+              "max_abs": 0.07765125534967865,
+              "reported_uncertainty_db_mean": 0.06289049847776512,
+              "empirical_std_db": 0.031789359881659054
+            },
+            "reference": 0
+          },
+          {
+            "check": "noise floor (narrowband_spur) |bias|<0.15 dB, RMSE<0.2 dB",
+            "passed": true,
+            "tolerance": "0.15/0.2 dB",
+            "result": {
+              "n": 60,
+              "mae": 0.02638314875990299,
+              "rmse": 0.032331696743922625,
+              "bias": 0.006386735304672205,
+              "max_abs": 0.07693893359115123,
+              "reported_uncertainty_db_mean": 0.06289049847776512,
+              "empirical_std_db": 0.03169460879217521
+            },
+            "reference": 0
+          }
+        ]
+      },
+      "channel_occupancy": {
+        "occupancy_error": {
+          "n": 30,
+          "mae": 0.015880076090494792,
+          "rmse": 0.01766181055819328,
+          "bias": 0.01568323771158854,
+          "max_abs": 0.02752685546875
+        },
+        "conditions": "duty 0.1-0.9, 4 ms period, in-channel SNR 30 dB, 133 \u00b5s frames",
+        "checks": [
+          {
+            "check": "occupancy MAE < 0.02",
+            "passed": true,
+            "tolerance": 0.02,
+            "result": 0.015880076090494792,
+            "reference": 0
+          }
+        ]
+      },
+      "lte_measurements": {
+        "RSRP": {
+          "n": 300,
+          "mae": 0.07648687798850243,
+          "rmse": 0.10605946443971763,
+          "bias": -0.00019644848290861698,
+          "max_abs": 0.49642156339962185
+        },
+        "RSSI": {
+          "n": 300,
+          "mae": 0.03562206118679612,
+          "rmse": 0.04591152259872995,
+          "bias": 0.002367535792567471,
+          "max_abs": 0.1654491924455428
+        },
+        "RSRQ": {
+          "n": 300,
+          "mae": 0.08754839950991808,
+          "rmse": 0.11700584497299804,
+          "bias": -0.0025639842754760877,
+          "max_abs": 0.45000943054873943
+        },
+        "SINR": {
+          "n": 300,
+          "mae": 0.20592320965928668,
+          "rmse": 0.2714700324660364,
+          "bias": 0.023311590301566543,
+          "max_abs": 1.0178684215689913
+        },
+        "conditions": "300 random links, RSRP -115..-70 dBm, 2 interferers, N_RB\u2208{25,50,100}, load 0.3-1, 8 measured OFDM symbols, AWGN only (no fading): estimator error vs analytic definition",
+        "checks": [
+          {
+            "check": "RSRP RMSE < 0.5 dB",
+            "passed": true,
+            "tolerance": 0.5,
+            "result": 0.10605946443971763,
+            "reference": 0
+          },
+          {
+            "check": "RSSI RMSE < 0.5 dB",
+            "passed": true,
+            "tolerance": 0.5,
+            "result": 0.04591152259872995,
+            "reference": 0
+          },
+          {
+            "check": "RSRQ RMSE < 0.5 dB",
+            "passed": true,
+            "tolerance": 0.5,
+            "result": 0.11700584497299804,
+            "reference": 0
+          },
+          {
+            "check": "SINR RMSE < 0.5 dB",
+            "passed": true,
+            "tolerance": 0.5,
+            "result": 0.2714700324660364,
+            "reference": 0
+          }
+        ]
+      },
+      "propagation": {
+        "checks": [
+          {
+            "check": "FSPL 1 km 1000 MHz (exact Friis)",
+            "passed": true,
+            "tolerance": 0.001,
+            "result": 92.44778322188337,
+            "reference": 92.4478
+          },
+          {
+            "check": "FSPL 32.44 rule-of-thumb 2 km 1800 MHz",
+            "passed": true,
+            "tolerance": 0.01,
+            "result": 103.57383323722912,
+            "reference": 103.56605001534574
+          },
+          {
+            "check": "Okumura-Hata urban 900 MHz hb30 hm1.5 1 km",
+            "passed": true,
+            "tolerance": 0.05,
+            "result": 126.40328648085746,
+            "reference": 126.42
+          },
+          {
+            "check": "COST-231 Hata 1800 MHz hb30 hm1.5 1 km",
+            "passed": true,
+            "tolerance": 0.05,
+            "result": 136.19694765731703,
+            "reference": 136.2
+          },
+          {
+            "check": "Two-ray far-field asymptote 10 km, ht30 hr1.5",
+            "passed": true,
+            "tolerance": 0.2,
+            "result": 126.94626067652948,
+            "reference": 126.93574972449312
+          }
+        ],
+        "note": "Hata/COST-231 references computed from the published closed-form equations (Hata 1980; COST Action 231 final report, 1999)."
+      },
+      "polarization": {
+        "linear_vs_cos2": {
+          "n": 37,
+          "mae": 6.404411535633293e-17,
+          "rmse": 1.581416640695161e-16,
+          "bias": 6.404411535633293e-17,
+          "max_abs": 4.440892098500626e-16
+        },
+        "checks": [
+          {
+            "check": "linear PLF = cos\u00b2\u03b8",
+            "passed": true,
+            "tolerance": 1e-12,
+            "result": 4.440892098500626e-16,
+            "reference": 0
+          },
+          {
+            "check": "circular\u2192linear PLF = 0.5 (3 dB)",
+            "passed": true,
+            "tolerance": 1e-12,
+            "result": 0.5000000000000001,
+            "reference": 0.5
+          },
+          {
+            "check": "RHCP\u2192LHCP PLF = 0",
+            "passed": true,
+            "tolerance": 1e-12,
+            "result": 0.0,
+            "reference": 0.0
+          }
+        ]
+      },
+      "rayleigh_fading": {
+        "mean_power": 0.988554793502351,
+        "ks_statistic": 0.0034740956461095096,
+        "checks": [
+          {
+            "check": "sum-of-sinusoids envelope ~ Rayleigh (KS D < 0.02)",
+            "passed": true,
+            "tolerance": 0.02,
+            "result": 0.0034740956461095096,
+            "reference": 0
+          },
+          {
+            "check": "unit mean power within 5 %",
+            "passed": true,
+            "tolerance": 0.05,
+            "result": 0.988554793502351,
+            "reference": 1.0
+          }
+        ]
+      },
+      "cryptography": {
+        "checks": [
+          {
+            "check": "AES-256-GCM KAT TC13 (empty PT) tag",
+            "passed": true,
+            "tolerance": "exact",
+            "result": "tag",
+            "reference": "530f8afb\u2026"
+          },
+          {
+            "check": "AES-256-GCM KAT TC14 ct||tag",
+            "passed": true,
+            "tolerance": "exact",
+            "result": "ct||tag",
+            "reference": "cea7403d\u2026"
+          },
+          {
+            "check": "X25519 RFC 7748 \u00a75.2 vector 1",
+            "passed": true,
+            "tolerance": "exact",
+            "result": "c3da55379de9c690\u2026",
+            "reference": "c3da5537\u2026"
+          },
+          {
+            "check": "AES-256-GCM: 16/16 bit-flips rejected, wrong key & nonce fail closed",
+            "passed": true,
+            "tolerance": "all rejected",
+            "result": 16,
+            "reference": 16
+          },
+          {
+            "check": "AES-256-GCM: 10,000 nonces unique under one key",
+            "passed": true,
+            "tolerance": "unique",
+            "result": 10000,
+            "reference": 10000
+          },
+          {
+            "check": "ChaCha20-Poly1305: 16/16 bit-flips rejected, wrong key & nonce fail closed",
+            "passed": true,
+            "tolerance": "all rejected",
+            "result": 16,
+            "reference": 16
+          },
+          {
+            "check": "ChaCha20-Poly1305: 10,000 nonces unique under one key",
+            "passed": true,
+            "tolerance": "unique",
+            "result": 10000,
+            "reference": 10000
+          },
+          {
+            "check": "replay window accept/reject pattern",
+            "passed": true,
+            "tolerance": "exact",
+            "result": [
+              true,
+              true,
+              true,
+              false,
+              true,
+              false,
+              false
+            ],
+            "reference": [
+              true,
+              true,
+              true,
+              false,
+              true,
+              false,
+              false
+            ]
+          }
+        ]
+      },
+      "source_localization": {
+        "geodesy_roundtrip_max_m": 2.675020437006852e-09,
+        "tdoa_gcc_phat": {
+          "snr_0dB": {
+            "rmse_ns": 0.5457131168168373,
+            "crlb_ns": 0.5414561119678307,
+            "ratio": 1.007862142018372
+          },
+          "snr_-10dB": {
+            "rmse_ns": 3.371957066445305,
+            "crlb_ns": 3.4244691336749993,
+            "ratio": 0.9846656327798929
+          },
+          "snr_-15dB": {
+            "rmse_ns": 12.369774757432905,
+            "crlb_ns": 10.193408304946473,
+            "ratio": 1.2135072379500706
+          }
+        },
+        "solver": {
+          "trials": 300,
+          "rmse_m": 8.093727821978618,
+          "crlb_drms_m": 8.145552394112796,
+          "efficiency_ratio": 0.9936376847601356,
+          "ellipse_coverage_95": 0.9466666666666667,
+          "conditions": "3 sensors, TDOA only, \u03c3_sync 20 ns per receiver, emitter uniform in sensor hull"
+        },
+        "end_to_end_iq": {
+          "flat": {
+            "trials": 30,
+            "localized": 30,
+            "rmse_m": 11.091986845124401,
+            "median_m": 8.467626428877733,
+            "p90_m": 15.325646922792133,
+            "mean_crlb_drms_m": 11.366199269492036,
+            "ellipse_coverage_95": 0.9333333333333333,
+            "ambiguous_fraction": 0.0
+          },
+          "itu_veh_a": {
+            "trials": 30,
+            "localized": 30,
+            "rmse_m": 45.965013154774184,
+            "median_m": 38.728717042299735,
+            "p90_m": 75.76182021433301,
+            "mean_crlb_drms_m": 54.261090483479066,
+            "ellipse_coverage_95": 0.9666666666666667,
+            "ambiguous_fraction": 0.0
+          }
+        },
+        "end_to_end_conditions": "rogue BS 30 dBm, 9 MHz, 3 nearest towers as receive-only monitors, 38.901 UMa NLOS + 6 dB shadowing, \u03c3_sync 20 ns, AoA \u03c3 5\u00b0 (simulated DF), RSS n=3.9",
+        "checks": [
+          {
+            "check": "WGS-84 geodetic\u2194ECEF round trip < 1 mm",
+            "passed": true,
+            "tolerance": "1 mm",
+            "result": 2.675020437006852e-09,
+            "reference": 0
+          },
+          {
+            "check": "GCC-PHAT TDOA RMSE within 1.5\u00d7 CRLB at \u221210 dB in-band SNR",
+            "passed": true,
+            "tolerance": "0.7\u20131.5\u00d7",
+            "result": 0.9846656327798929,
+            "reference": 1.0
+          },
+          {
+            "check": "ML position RMSE within 1.25\u00d7 CRLB (TDOA, 3 sensors)",
+            "passed": true,
+            "tolerance": "\u2264 1.25\u00d7",
+            "result": 0.9936376847601356,
+            "reference": 1.0
+          },
+          {
+            "check": "95 % confidence ellipse coverage in [0.91, 0.99]",
+            "passed": true,
+            "tolerance": "[0.91, 0.99]",
+            "result": 0.9466666666666667,
+            "reference": 0.95
+          }
+        ]
+      }
+    },
+    "summary": {
+      "checks": 33,
+      "passed": 33,
+      "failed": []
+    },
+    "elapsed_s": 36.4933714939998,
+    "fast_mode": false
+  },
+  "detection": {
+    "protocol": "Reproducible held-out evaluation of the detection pipeline (spec \u00a75, \u00a76.3).",
+    "seed": 20261210,
+    "ruleset_version": "1.1.0",
+    "model_version": "1.0.0",
+    "features": [
+      "rsrp_residual",
+      "sinr_residual",
+      "rsrq_mean",
+      "sinr_mean",
+      "rssi_minus_rsrp",
+      "sinr_drop",
+      "rsrp_delta",
+      "sinr_std",
+      "neighbors_mean"
+    ],
+    "window_reports": 5,
+    "target_fpr_validation": 0.01,
+    "dataset": {
+      "train": {
+        "sequences": 150,
+        "windows": 17250,
+        "composition": "normal only"
+      },
+      "validation": {
+        "sequences": 110,
+        "windows": 12650,
+        "anomalous_windows": 2962,
+        "per_anomaly": 10
+      },
+      "test": {
+        "sequences": 180,
+        "windows": 20700,
+        "anomalous_windows": 6213,
+        "per_anomaly": 20,
+        "normal_sequences": 80
+      },
+      "anomaly_kinds": [
+        "rogue_cell",
+        "rat_downgrade",
+        "noise_rise",
+        "rsrp_drop",
+        "pci_conflict"
+      ],
+      "data_status": "SIMULATED"
+    },
+    "results": {
+      "rules_only": {
+        "window": {
+          "tp": 3985,
+          "fp": 24,
+          "tn": 14463,
+          "fn": 2228,
+          "precision": 0.9940134696931904,
+          "recall": 0.6413970706582971,
+          "f1": 0.7796908628448445,
+          "fpr": 0.0016566576931041624,
+          "fnr": 0.3586029293417029,
+          "accuracy": 0.891207729468599
+        },
+        "ci95": {
+          "precision": [
+            0.9891448034557846,
+            0.9975236687533813
+          ],
+          "recall": [
+            0.5467806207125846,
+            0.7257831753740984
+          ],
+          "f1": [
+            0.7058957125368829,
+            0.8389138985086955
+          ],
+          "fpr": [
+            0.000696695004941527,
+            0.0027574046669898806
+          ]
+        },
+        "event": {
+          "event_detection_rate": 0.95,
+          "per_class_detection_rate": {
+            "rogue_cell": 1.0,
+            "rat_downgrade": 1.0,
+            "noise_rise": 0.75,
+            "rsrp_drop": 1.0,
+            "pci_conflict": 1.0
+          },
+          "normal_sequences_with_false_alarm": 0.1,
+          "latency_s_median": 0.0,
+          "latency_s_p90": 4.0,
+          "latency_s_mean": 2.4,
+          "report_period_s": 1.0
+        }
+      },
+      "isolation_forest": {
+        "params": {
+          "n_estimators": 300,
+          "max_samples": 512,
+          "random_state": 20261210
+        },
+        "threshold": 0.07948784328778435,
+        "fit_seconds": 0.39006605299982766,
+        "inference_ms_per_window": 0.010325635942026214,
+        "window_raw": {
+          "tp": 2921,
+          "fp": 195,
+          "tn": 14292,
+          "fn": 3292,
+          "precision": 0.9374197689345315,
+          "recall": 0.4701432480283277,
+          "f1": 0.6262193161110515,
+          "fpr": 0.01346034375647132,
+          "fnr": 0.5298567519716723,
+          "accuracy": 0.8315458937198068
+        },
+        "window_persist2": {
+          "tp": 2629,
+          "fp": 122,
+          "tn": 14365,
+          "fn": 3584,
+          "precision": 0.9556524900036351,
+          "recall": 0.4231450185095767,
+          "f1": 0.5865684962070504,
+          "fpr": 0.008421343273279492,
+          "fnr": 0.5768549814904234,
+          "accuracy": 0.8209661835748793
+        },
+        "combined_rules_or_ml": {
+          "window": {
+            "tp": 5046,
+            "fp": 143,
+            "tn": 14344,
+            "fn": 1167,
+            "precision": 0.9724417036037772,
+            "recall": 0.8121680347658136,
+            "f1": 0.885107875811261,
+            "fpr": 0.009870918754745633,
+            "fnr": 0.18783196523418638,
+            "accuracy": 0.9367149758454106
+          },
+          "ci95": {
+            "precision": [
+              0.958957317760157,
+              0.9828150581690971
+            ],
+            "recall": [
+              0.7413446694458404,
+              0.8753253293869491
+            ],
+            "f1": [
+              0.8412022300157438,
+              0.922535706544413
+            ],
+            "fpr": [
+              0.006211883480398185,
+              0.014209001514977265
+            ]
+          },
+          "event": {
+            "event_detection_rate": 0.96,
+            "per_class_detection_rate": {
+              "rogue_cell": 1.0,
+              "rat_downgrade": 1.0,
+              "noise_rise": 0.8,
+              "rsrp_drop": 1.0,
+              "pci_conflict": 1.0
+            },
+            "normal_sequences_with_false_alarm": 0.3,
+            "latency_s_median": 0.0,
+            "latency_s_p90": 4.0,
+            "latency_s_mean": 2.09375,
+            "report_period_s": 1.0
+          },
+          "validation_window": {
+            "tp": 2654,
+            "fp": 82,
+            "tn": 9606,
+            "fn": 308,
+            "precision": 0.9700292397660819,
+            "recall": 0.8960162052667117,
+            "f1": 0.9315549315549315,
+            "fpr": 0.008464079273327828,
+            "fnr": 0.10398379473328832,
+            "accuracy": 0.9691699604743083
+          }
+        },
+        "event_ml_only": {
+          "event_detection_rate": 0.71,
+          "per_class_detection_rate": {
+            "rogue_cell": 0.95,
+            "rat_downgrade": 1.0,
+            "noise_rise": 0.55,
+            "rsrp_drop": 1.0,
+            "pci_conflict": 0.05
+          },
+          "normal_sequences_with_false_alarm": 0.2375,
+          "latency_s_median": 5.0,
+          "latency_s_p90": 5.0,
+          "latency_s_mean": 4.633802816901408,
+          "report_period_s": 1.0
+        }
+      },
+      "lof": {
+        "params": {
+          "n_neighbors": 35,
+          "novelty": true
+        },
+        "threshold": 0.024756619922848874,
+        "fit_seconds": 0.6339056719998553,
+        "inference_ms_per_window": 0.027753189516911313,
+        "window_raw": {
+          "tp": 4398,
+          "fp": 79,
+          "tn": 14408,
+          "fn": 1815,
+          "precision": 0.9823542550815278,
+          "recall": 0.7078705939159826,
+          "f1": 0.8228250701590272,
+          "fpr": 0.005453164906467868,
+          "fnr": 0.2921294060840174,
+          "accuracy": 0.9085024154589372
+        },
+        "window_persist2": {
+          "tp": 4267,
+          "fp": 41,
+          "tn": 14446,
+          "fn": 1946,
+          "precision": 0.9904828226555246,
+          "recall": 0.6867857717688717,
+          "f1": 0.8111396255108829,
+          "fpr": 0.002830123559052944,
+          "fnr": 0.31321422823112827,
+          "accuracy": 0.9040096618357488
+        },
+        "combined_rules_or_ml": {
+          "window": {
+            "tp": 5536,
+            "fp": 63,
+            "tn": 14424,
+            "fn": 677,
+            "precision": 0.9887479907126272,
+            "recall": 0.8910349267664575,
+            "f1": 0.9373518455807652,
+            "fpr": 0.004348726444398426,
+            "fnr": 0.10896507323354257,
+            "accuracy": 0.9642512077294686
+          },
+          "ci95": {
+            "precision": [
+              0.9830108930115177,
+              0.9931141282393039
+            ],
+            "recall": [
+              0.8395371376294278,
+              0.9371516176388454
+            ],
+            "f1": [
+              0.9072177841269976,
+              0.9622186732547304
+            ],
+            "fpr": [
+              0.002706760356902783,
+              0.006471805318389853
+            ]
+          },
+          "event": {
+            "event_detection_rate": 0.96,
+            "per_class_detection_rate": {
+              "rogue_cell": 1.0,
+              "rat_downgrade": 1.0,
+              "noise_rise": 0.8,
+              "rsrp_drop": 1.0,
+              "pci_conflict": 1.0
+            },
+            "normal_sequences_with_false_alarm": 0.175,
+            "latency_s_median": 0.0,
+            "latency_s_p90": 4.0,
+            "latency_s_mean": 1.5520833333333333,
+            "report_period_s": 1.0
+          },
+          "validation_window": {
+            "tp": 2697,
+            "fp": 73,
+            "tn": 9615,
+            "fn": 265,
+            "precision": 0.9736462093862815,
+            "recall": 0.9105334233625928,
+            "f1": 0.9410327983251918,
+            "fpr": 0.0075350949628406275,
+            "fnr": 0.08946657663740716,
+            "accuracy": 0.9732806324110672
+          }
+        },
+        "event_ml_only": {
+          "event_detection_rate": 0.75,
+          "per_class_detection_rate": {
+            "rogue_cell": 1.0,
+            "rat_downgrade": 1.0,
+            "noise_rise": 0.75,
+            "rsrp_drop": 1.0,
+            "pci_conflict": 0.0
+          },
+          "normal_sequences_with_false_alarm": 0.1,
+          "latency_s_median": 1.0,
+          "latency_s_p90": 4.0,
+          "latency_s_mean": 2.3066666666666666,
+          "report_period_s": 1.0
+        }
+      },
+      "ocsvm": {
+        "params": {
+          "kernel": "rbf",
+          "nu": 0.02,
+          "gamma": "scale",
+          "train_subsample": 4000
+        },
+        "threshold": 0.788150777480324,
+        "fit_seconds": 0.04399914300029195,
+        "inference_ms_per_window": 0.003101448260870663,
+        "window_raw": {
+          "tp": 4207,
+          "fp": 67,
+          "tn": 14420,
+          "fn": 2006,
+          "precision": 0.9843238184370613,
+          "recall": 0.6771286013198133,
+          "f1": 0.8023266901878516,
+          "fpr": 0.004624836059915787,
+          "fnr": 0.3228713986801867,
+          "accuracy": 0.8998550724637682
+        },
+        "window_persist2": {
+          "tp": 4097,
+          "fp": 36,
+          "tn": 14451,
+          "fn": 2116,
+          "precision": 0.9912896201306557,
+          "recall": 0.6594237888298728,
+          "f1": 0.7919969070172047,
+          "fpr": 0.0024849865396562435,
+          "fnr": 0.34057621117012715,
+          "accuracy": 0.8960386473429952
+        },
+        "combined_rules_or_ml": {
+          "window": {
+            "tp": 5371,
+            "fp": 59,
+            "tn": 14428,
+            "fn": 842,
+            "precision": 0.989134438305709,
+            "recall": 0.8644777080315468,
+            "f1": 0.92261444644851,
+            "fpr": 0.004072616828881066,
+            "fnr": 0.13552229196845325,
+            "accuracy": 0.9564734299516908
+          },
+          "ci95": {
+            "precision": [
+              0.9833650273649949,
+              0.993736162077992
+            ],
+            "recall": [
+              0.8040216294806826,
+              0.9196015795364725
+            ],
+            "f1": [
+              0.8872978209933954,
+              0.9527434247246388
+            ],
+            "fpr": [
+              0.002434128012421,
+              0.006048703932370376
+            ]
+          },
+          "event": {
+            "event_detection_rate": 0.95,
+            "per_class_detection_rate": {
+              "rogue_cell": 1.0,
+              "rat_downgrade": 1.0,
+              "noise_rise": 0.75,
+              "rsrp_drop": 1.0,
+              "pci_conflict": 1.0
+            },
+            "normal_sequences_with_false_alarm": 0.15,
+            "latency_s_median": 0.0,
+            "latency_s_p90": 3.6000000000000085,
+            "latency_s_mean": 1.8105263157894738,
+            "report_period_s": 1.0
+          },
+          "validation_window": {
+            "tp": 2675,
+            "fp": 78,
+            "tn": 9610,
+            "fn": 287,
+            "precision": 0.9716672720668362,
+            "recall": 0.9031060094530723,
+            "f1": 0.936132983377078,
+            "fpr": 0.00805119735755574,
+            "fnr": 0.09689399054692775,
+            "accuracy": 0.9711462450592885
+          }
+        },
+        "event_ml_only": {
+          "event_detection_rate": 0.73,
+          "per_class_detection_rate": {
+            "rogue_cell": 1.0,
+            "rat_downgrade": 1.0,
+            "noise_rise": 0.65,
+            "rsrp_drop": 1.0,
+            "pci_conflict": 0.0
+          },
+          "normal_sequences_with_false_alarm": 0.075,
+          "latency_s_median": 1.0,
+          "latency_s_p90": 4.0,
+          "latency_s_mean": 2.3698630136986303,
+          "report_period_s": 1.0
+        }
+      },
+      "robust_z": {
+        "params": {
+          "statistic": "max |x - median| / IQR-scale over features"
+        },
+        "threshold": 3.2032994885624606,
+        "fit_seconds": 0.00562956200019471,
+        "inference_ms_per_window": 7.15300966212585e-05,
+        "window_raw": {
+          "tp": 4098,
+          "fp": 166,
+          "tn": 14321,
+          "fn": 2115,
+          "precision": 0.9610694183864915,
+          "recall": 0.6595847416706905,
+          "f1": 0.7822850052495944,
+          "fpr": 0.011458549043970456,
+          "fnr": 0.3404152583293095,
+          "accuracy": 0.8898067632850242
+        },
+        "window_persist2": {
+          "tp": 3990,
+          "fp": 103,
+          "tn": 14384,
+          "fn": 2223,
+          "precision": 0.9748350842902517,
+          "recall": 0.6422018348623854,
+          "f1": 0.7743062293809432,
+          "fpr": 0.00710982259957203,
+          "fnr": 0.3577981651376147,
+          "accuracy": 0.8876328502415459
+        },
+        "combined_rules_or_ml": {
+          "window": {
+            "tp": 5308,
+            "fp": 124,
+            "tn": 14363,
+            "fn": 905,
+            "precision": 0.9771723122238586,
+            "recall": 0.8543376790600354,
+            "f1": 0.9116358952340059,
+            "fpr": 0.008559398081038172,
+            "fnr": 0.1456623209399646,
+            "accuracy": 0.9502898550724638
+          },
+          "ci95": {
+            "precision": [
+              0.9655232784936316,
+              0.986232233579234
+            ],
+            "recall": [
+              0.7936343788456756,
+              0.9120749254221621
+            ],
+            "f1": [
+              0.8737475239770348,
+              0.942851351198518
+            ],
+            "fpr": [
+              0.005443894104544956,
+              0.01207148424256718
+            ]
+          },
+          "event": {
+            "event_detection_rate": 0.96,
+            "per_class_detection_rate": {
+              "rogue_cell": 1.0,
+              "rat_downgrade": 1.0,
+              "noise_rise": 0.8,
+              "rsrp_drop": 1.0,
+              "pci_conflict": 1.0
+            },
+            "normal_sequences_with_false_alarm": 0.2375,
+            "latency_s_median": 0.0,
+            "latency_s_p90": 3.5,
+            "latency_s_mean": 1.9791666666666667,
+            "report_period_s": 1.0
+          },
+          "validation_window": {
+            "tp": 2623,
+            "fp": 76,
+            "tn": 9612,
+            "fn": 339,
+            "precision": 0.9718414227491664,
+            "recall": 0.8855503038487509,
+            "f1": 0.9266913972796327,
+            "fpr": 0.007844756399669695,
+            "fnr": 0.11444969615124916,
+            "accuracy": 0.967193675889328
+          }
+        },
+        "event_ml_only": {
+          "event_detection_rate": 0.72,
+          "per_class_detection_rate": {
+            "rogue_cell": 1.0,
+            "rat_downgrade": 1.0,
+            "noise_rise": 0.6,
+            "rsrp_drop": 1.0,
+            "pci_conflict": 0.0
+          },
+          "normal_sequences_with_false_alarm": 0.2,
+          "latency_s_median": 1.0,
+          "latency_s_p90": 3.0,
+          "latency_s_mean": 2.388888888888889,
+          "report_period_s": 1.0
+        }
+      }
+    },
+    "selected_detector": "lof",
+    "selection_basis": "highest validation F1 of rules OR ML(persist-2) (test set not used)",
+    "elapsed_s": 14.031777919999968
+  }
+}

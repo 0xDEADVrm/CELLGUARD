@@ -1,0 +1,309 @@
+CREATE TABLE app_user (
+	id INTEGER NOT NULL, 
+	username VARCHAR(64) NOT NULL, 
+	password_hash VARCHAR(255) NOT NULL, 
+	role VARCHAR(32) NOT NULL, 
+	is_active BOOLEAN NOT NULL, 
+	failed_logins INTEGER NOT NULL, 
+	locked_until DATETIME, 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE UNIQUE INDEX ix_app_user_username ON app_user (username);
+
+CREATE TABLE audit_event (
+	id INTEGER NOT NULL, 
+	actor VARCHAR(64) NOT NULL, 
+	action VARCHAR(64) NOT NULL, 
+	object_type VARCHAR(48) NOT NULL, 
+	object_id VARCHAR(64), 
+	outcome VARCHAR(16) NOT NULL, 
+	detail JSON NOT NULL, 
+	timestamp_utc DATETIME NOT NULL, 
+	previous_event_hash VARCHAR(64) NOT NULL, 
+	event_hash VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE TABLE case_record (
+	id INTEGER NOT NULL, 
+	case_number VARCHAR(32) NOT NULL, 
+	title VARCHAR(255) NOT NULL, 
+	purpose TEXT NOT NULL, 
+	authorization_ref VARCHAR(255) NOT NULL, 
+	scope TEXT NOT NULL, 
+	investigator_role VARCHAR(32) NOT NULL, 
+	created_by VARCHAR(64) NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	status VARCHAR(16) NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (case_number)
+);
+
+CREATE TABLE lab_scenario_run (
+	id INTEGER NOT NULL, 
+	scenario_key VARCHAR(64) NOT NULL, 
+	scenario_version VARCHAR(16) NOT NULL, 
+	started_at DATETIME NOT NULL, 
+	completed_at DATETIME, 
+	expected_detection TEXT NOT NULL, 
+	observed_detection TEXT NOT NULL, 
+	passed BOOLEAN, 
+	timeline JSON NOT NULL, 
+	detection_latency_ms FLOAT, 
+	safety_scope VARCHAR(255) NOT NULL, 
+	run_by VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE TABLE localization_run (
+	id INTEGER NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	created_by VARCHAR(64) NOT NULL, 
+	mode VARCHAR(16) NOT NULL, 
+	emitter_kind VARCHAR(32), 
+	status VARCHAR(24) NOT NULL, 
+	quality VARCHAR(16), 
+	est_lat FLOAT, 
+	est_lon FLOAT, 
+	semi_major_95_m FLOAT, 
+	error_m FLOAT, 
+	data_status VARCHAR(20) NOT NULL, 
+	algo_version VARCHAR(16) NOT NULL, 
+	params JSON NOT NULL, 
+	result JSON NOT NULL, 
+	alert_ids JSON NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE TABLE model_registry (
+	id INTEGER NOT NULL, 
+	name VARCHAR(64) NOT NULL, 
+	version VARCHAR(16) NOT NULL, 
+	algorithm VARCHAR(64) NOT NULL, 
+	parameters_json JSON NOT NULL, 
+	metrics_json JSON NOT NULL, 
+	dataset_json JSON NOT NULL, 
+	trained_at DATETIME NOT NULL, 
+	is_active BOOLEAN NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE TABLE network_source (
+	id INTEGER NOT NULL, 
+	name VARCHAR(128) NOT NULL, 
+	source_type VARCHAR(32) NOT NULL, 
+	provider VARCHAR(128) NOT NULL, 
+	license_or_authority_ref VARCHAR(255) NOT NULL, 
+	trust_level VARCHAR(16) NOT NULL, 
+	last_sync DATETIME NOT NULL, 
+	notes TEXT NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (name)
+);
+
+CREATE TABLE system_setting (
+	"key" VARCHAR(64) NOT NULL, 
+	value JSON NOT NULL, 
+	updated_by VARCHAR(64) NOT NULL, 
+	updated_at DATETIME NOT NULL, 
+	PRIMARY KEY ("key")
+);
+
+CREATE TABLE test_identity (
+	id INTEGER NOT NULL, 
+	synthetic_sim_id VARCHAR(32) NOT NULL, 
+	synthetic_device_id VARCHAR(32) NOT NULL, 
+	lab_ip VARCHAR(45) NOT NULL, 
+	scenario_key VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (id)
+);
+
+CREATE TABLE alert (
+	id INTEGER NOT NULL, 
+	category VARCHAR(32) NOT NULL, 
+	severity VARCHAR(10) NOT NULL, 
+	title VARCHAR(255) NOT NULL, 
+	classification VARCHAR(48) NOT NULL, 
+	score FLOAT, 
+	score_kind VARCHAR(32) NOT NULL, 
+	confidence VARCHAR(16) NOT NULL, 
+	explanation TEXT NOT NULL, 
+	recommended_action TEXT NOT NULL, 
+	telemetry JSON NOT NULL, 
+	evidence_refs JSON NOT NULL, 
+	detector VARCHAR(64) NOT NULL, 
+	detector_version VARCHAR(16) NOT NULL, 
+	data_status VARCHAR(20) NOT NULL, 
+	status VARCHAR(16) NOT NULL, 
+	disposition VARCHAR(32), 
+	analyst_note TEXT, 
+	observation_start DATETIME, 
+	observation_end DATETIME, 
+	created_at DATETIME NOT NULL, 
+	case_id INTEGER, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(case_id) REFERENCES case_record (id)
+);
+
+CREATE INDEX ix_alert_severity ON alert (severity);
+
+CREATE INDEX ix_alert_created_at ON alert (created_at);
+
+CREATE INDEX ix_alert_category ON alert (category);
+
+CREATE TABLE case_note (
+	id INTEGER NOT NULL, 
+	case_id INTEGER NOT NULL, 
+	author VARCHAR(64) NOT NULL, 
+	text TEXT NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(case_id) REFERENCES case_record (id)
+);
+
+CREATE INDEX ix_case_note_case_id ON case_note (case_id);
+
+CREATE TABLE cell_site (
+	id INTEGER NOT NULL, 
+	site_label VARCHAR(64) NOT NULL, 
+	latitude FLOAT NOT NULL, 
+	longitude FLOAT NOT NULL, 
+	crs VARCHAR(16) NOT NULL, 
+	coord_precision_m FLOAT NOT NULL, 
+	height_m FLOAT NOT NULL, 
+	source_id INTEGER NOT NULL, 
+	observed_at DATETIME NOT NULL, 
+	data_status VARCHAR(20) NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(source_id) REFERENCES network_source (id)
+);
+
+CREATE INDEX ix_cell_site_site_label ON cell_site (site_label);
+
+CREATE TABLE evidence_item (
+	id INTEGER NOT NULL, 
+	evidence_number VARCHAR(40) NOT NULL, 
+	case_id INTEGER NOT NULL, 
+	description TEXT NOT NULL, 
+	source VARCHAR(255) NOT NULL, 
+	collection_method VARCHAR(255) NOT NULL, 
+	tool_name VARCHAR(64) NOT NULL, 
+	tool_version VARCHAR(32) NOT NULL, 
+	time_source VARCHAR(64) NOT NULL, 
+	original_filename VARCHAR(255) NOT NULL, 
+	file_uri VARCHAR(512) NOT NULL, 
+	size_bytes INTEGER NOT NULL, 
+	hash_sha256 VARCHAR(64) NOT NULL, 
+	acquired_at DATETIME NOT NULL, 
+	acquired_by VARCHAR(64) NOT NULL, 
+	limitations TEXT NOT NULL, 
+	data_status VARCHAR(20) NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (evidence_number), 
+	FOREIGN KEY(case_id) REFERENCES case_record (id)
+);
+
+CREATE INDEX ix_evidence_item_case_id ON evidence_item (case_id);
+
+CREATE TABLE signal_capture (
+	id INTEGER NOT NULL, 
+	label VARCHAR(128) NOT NULL, 
+	file_uri VARCHAR(512) NOT NULL, 
+	hash_sha256 VARCHAR(64) NOT NULL, 
+	sample_rate_hz FLOAT NOT NULL, 
+	center_frequency_hz FLOAT NOT NULL, 
+	bandwidth_hz FLOAT NOT NULL, 
+	sample_format VARCHAR(16) NOT NULL, 
+	num_samples INTEGER NOT NULL, 
+	receiver VARCHAR(128) NOT NULL, 
+	gain_db FLOAT, 
+	calibration_date VARCHAR(32), 
+	acquired_at DATETIME NOT NULL, 
+	data_status VARCHAR(20) NOT NULL, 
+	ground_truth JSON NOT NULL, 
+	source_id INTEGER NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(source_id) REFERENCES network_source (id)
+);
+
+CREATE TABLE analysis_run (
+	id INTEGER NOT NULL, 
+	capture_id INTEGER, 
+	algorithm VARCHAR(64) NOT NULL, 
+	version VARCHAR(16) NOT NULL, 
+	parameters_json JSON NOT NULL, 
+	summary_json JSON NOT NULL, 
+	started_at DATETIME NOT NULL, 
+	completed_at DATETIME, 
+	created_by VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(capture_id) REFERENCES signal_capture (id)
+);
+
+CREATE TABLE cell (
+	id INTEGER NOT NULL, 
+	site_id INTEGER NOT NULL, 
+	rat VARCHAR(4) NOT NULL, 
+	mcc VARCHAR(3) NOT NULL, 
+	mnc VARCHAR(3) NOT NULL, 
+	lac_tac INTEGER NOT NULL, 
+	cell_identity BIGINT NOT NULL, 
+	node_id INTEGER, 
+	local_cell_id INTEGER, 
+	pci INTEGER, 
+	band VARCHAR(16) NOT NULL, 
+	arfcn INTEGER, 
+	dl_freq_mhz FLOAT, 
+	bandwidth_mhz FLOAT, 
+	azimuth_deg FLOAT, 
+	tx_power_dbm FLOAT, 
+	data_status VARCHAR(20) NOT NULL, 
+	last_updated DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_global_cell UNIQUE (mcc, mnc, rat, cell_identity), 
+	FOREIGN KEY(site_id) REFERENCES cell_site (id)
+);
+
+CREATE INDEX ix_cell_site_id ON cell (site_id);
+
+CREATE TABLE custody_event (
+	id INTEGER NOT NULL, 
+	evidence_id INTEGER NOT NULL, 
+	actor VARCHAR(64) NOT NULL, 
+	action VARCHAR(32) NOT NULL, 
+	timestamp_utc DATETIME NOT NULL, 
+	notes TEXT NOT NULL, 
+	hash_at_event VARCHAR(64), 
+	previous_event_hash VARCHAR(64) NOT NULL, 
+	event_hash VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(evidence_id) REFERENCES evidence_item (id)
+);
+
+CREATE INDEX ix_custody_event_evidence_id ON custody_event (evidence_id);
+
+CREATE TABLE measurement (
+	id INTEGER NOT NULL, 
+	cell_id INTEGER NOT NULL, 
+	metric VARCHAR(16) NOT NULL, 
+	value FLOAT, 
+	missing_reason VARCHAR(128), 
+	unit VARCHAR(8) NOT NULL, 
+	observed_at DATETIME NOT NULL, 
+	method VARCHAR(128) NOT NULL, 
+	calibration_ref VARCHAR(128), 
+	uncertainty FLOAT, 
+	data_status VARCHAR(20) NOT NULL, 
+	source_id INTEGER NOT NULL, 
+	probe_lat FLOAT, 
+	probe_lon FLOAT, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(cell_id) REFERENCES cell (id), 
+	FOREIGN KEY(source_id) REFERENCES network_source (id)
+);
+
+CREATE INDEX ix_measurement_cell_id ON measurement (cell_id);
+
+CREATE INDEX ix_measurement_observed_at ON measurement (observed_at);
