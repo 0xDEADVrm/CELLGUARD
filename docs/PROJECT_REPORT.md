@@ -1,6 +1,6 @@
 # CELLGUARD — Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform
 
-**Project report, version 2.3.0 (11 December 2026)**
+**Project report, version 2.3.2 (11 December 2026)**
 
 | Companion document | Content |
 |---|---|
@@ -22,19 +22,69 @@
 Cellular networks are critical infrastructure. Understanding how they are laid out, how radio signals behave,
 whether a link is secure, and whether something unusual is happening needs skills from telecommunications,
 signal processing, cryptography, machine learning and digital forensics. These are usually taught and tooled
-separately. CELLGUARD brings them into one explainable, research-oriented platform that is safe to use: everything it
-ships with is synthetic or isolated, and every number it shows carries its provenance and uncertainty.
+separately. CELLGUARD brings them into one explainable, research-oriented platform. It monitors live, receive-only
+data from devices its users own (an Android phone's own modem reports, SDR power sweeps), compares them with public
+tower data, and runs every attack demonstration in an isolated lab. Every number it shows carries its provenance and
+uncertainty.
 
 ## 2. Problem statement
 
-* Students and defenders lack a **single environment** in which network metadata, RF behaviour, spectrum,
-  link security, anomaly detection and evidence handling can be studied together, end to end.
-* Many hobby and academic tools present **estimates as facts**: crowdsourced tower positions shown as exact,
-  anomaly scores shown as "attack probability", or accuracy claims with no reproducible test.
-* Practical security training on cellular threats (rogue cells, downgrades, MITM) is hard to do **lawfully**. Real
-  experiments would require transmission, interception or subscriber data, which are prohibited without authorization.
-* Forensic workflows in research settings often lack **integrity controls**: hashing, chain of custody and
-  tamper-evident logs.
+**Background.** Mobile networks carry calls, messages, payments, identity checks and emergency services for a
+very large share of India's population. They are also a target. Fake base stations ("rogue cells" or IMSI
+catchers) can lure phones onto a hostile network. A phone can be forced from 4G/5G down to weaker 2G security.
+Man-in-the-middle attacks can intercept or alter traffic, and radio interference can degrade service. These threats
+are largely invisible to ordinary users and hard for defenders to observe.
+
+**The problem.** There is no single, trustworthy and lawful tool with which a student, researcher or security
+team can observe what their own phone's network is doing, recognise suspicious behaviour, understand why it is
+suspicious, and preserve the evidence properly. In particular:
+
+1. **Fragmented tools.** Tower maps, signal meters, spectrum analysers, RF calculators, encryption demonstrators,
+   anomaly detectors and forensic tools are separate products with separate data formats. Nobody sees the whole
+   picture, from the radio signal to the evidence report.
+2. **Estimates presented as facts.** Crowdsourced tower positions are drawn as exact points, cell identifiers are
+   confused (PCI versus global cell ID), anomaly scores are shown as "attack probability", and accuracy claims
+   such as "99 % detection" are published without a reproducible test.
+3. **No lawful way to experiment.** Realistic experiments with fake towers, downgrades or interception would
+   require transmitting, intercepting traffic or collecting subscriber identities (IMSI, IMEI, phone numbers),
+   which the Telecommunications Act 2023, the IT Act 2000 and the DPDP Act 2023 prohibit without authorisation.
+   Students and defenders therefore rarely get hands-on practice.
+4. **No real-time, receive-only monitoring from ordinary devices.** Commercial drive-test and network-monitoring
+   systems are expensive and operator-only. Phone apps that claim to detect fake towers use undisclosed
+   heuristics and have no published evaluation.
+5. **Unexplained alerts and premature verdicts.** Existing detectors raise alarms without saying which
+   measurement triggered them, how confident they are or what to do next, and often label any anomaly an
+   "attack". This produces both panic and alert fatigue.
+6. **Weak integrity and accountability.** In research and training settings, evidence is often kept in ordinary
+   folders with no hashing, no chain of custody and no tamper-evident log, and no one can see which user viewed,
+   analysed or downloaded what. Such evidence is hard to defend and easy to dispute.
+
+**Who is affected.** Students and researchers in telecommunications and cybersecurity, security analysts and
+network defenders, digital-forensics investigators, and institutions that must show their monitoring is lawful
+and accountable.
+
+**The need.** A unified, receive-only and explainable platform is needed that:
+
+* combines network mapping, signal intelligence, spectrum analysis, RF simulation, secure-communication
+  demonstrations, security monitoring, AI anomaly detection, attack-and-defence training and digital forensics;
+* works with live data from devices its users own, with public tower data and with isolated simulations;
+* labels every result as measured, estimated or simulated, with its uncertainty;
+* treats every detection as an observation for human review;
+* preserves evidence and user activity with verifiable integrity.
+
+**Proposed solution in brief.** CELLGUARD is a modular platform with a React dashboard, a Laravel 12 gateway
+(sign-in, roles, audit, forensics and activity logging) and a Python scientific engine (signal processing,
+propagation models, cryptography, machine learning and localization). Android phones send their own modem's cell
+reports and GPS position, and SDR receivers send power sweeps. CELLGUARD compares them with OpenCelliD reference
+towers, raises explained observations, places newly discovered towers with an honest precision and keeps every
+step in hash-chained, exportable records. It never transmits, never intercepts traffic and never reads subscriber
+identities.
+
+**Short version** (for a synopsis or the first slide): *Cellular threats such as fake towers, forced 2G downgrades
+and man-in-the-middle attacks are hard to observe lawfully, and existing tools are fragmented, present estimates as
+facts and keep weak evidence. CELLGUARD is a unified, receive-only platform that monitors live data from users' own
+devices, explains every detection with its uncertainty, trains defenders in an isolated lab and preserves evidence
+with verifiable integrity.*
 
 ## 3. Objectives
 
@@ -56,11 +106,17 @@ ships with is synthetic or isolated, and every number it shows carries its prove
 
 ## 4. Scope
 
-**In scope:** software-only analysis of synthetic data, authorized public metadata (OpenCelliD format) and
-authorized receive-only IQ recordings; an isolated lab; single-organisation deployment with RBAC.
+**In scope:**
+* live, receive-only data from devices the user owns or is authorised to operate: an Android phone's own modem
+  cell reports and GPS position, and SDR power sweeps;
+* authorised public tower metadata (OpenCelliD API and CSV);
+* authorised receive-only IQ recordings and synthetic data;
+* an isolated security lab;
+* single-organisation deployment with role-based access, an audit log and user-activity oversight.
 
 **Out of scope, by design:** RF transmission, jamming, spoofing, rogue base stations, interception, real subscriber
-identifiers, operator-database access, decoding of user content, offensive tooling.
+identifiers (IMSI, IMEI, phone numbers), operator-database access, decoding of user content, locating people, and
+offensive tooling.
 
 ## 5. Existing-system limitations
 
