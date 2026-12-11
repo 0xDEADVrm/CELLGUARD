@@ -34,7 +34,7 @@ async function request<T>(method: string, path: string, body?: unknown, form?: F
     let msg = r.statusText;
     try {
       const j = await r.json();
-      msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+      msg = typeof j.detail === "string" ? j.detail : Array.isArray(j.detail) ? validationMessage(j.detail) : JSON.stringify(j.detail);
     } catch {
       /* non-JSON */
     }
@@ -74,4 +74,13 @@ export const fmt = {
 export function pageView(page: string) {
   if (!getToken()) return;
   request("POST", "/api/activity/view", { page: page.slice(0, 255) }).catch(() => undefined);
+}
+
+/** FastAPI/Pydantic 422 details → "name: must match …; …" (readable, no JSON). */
+export function validationMessage(detail: { loc?: (string | number)[]; msg?: string; ctx?: { pattern?: string } }[]): string {
+  return detail.map((d) => {
+    const field = (d.loc ?? []).filter((x) => x !== "body" && x !== "query").join(".") || "request";
+    const msg = d.ctx?.pattern ? `use only the allowed characters (${d.ctx.pattern})` : (d.msg ?? "invalid value");
+    return `${field}: ${msg}`;
+  }).join("; ");
 }

@@ -81,13 +81,13 @@ export default function LiveMonitor() {
           <ErrorBox error={patch.error} />
           {isAdmin && (
             <form className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); reg.run(new FormData(e.currentTarget)); }}>
-              <input className="input" name="name" placeholder="name (e.g. phone-anil)" required />
+              <input className="input" name="name" placeholder="name (e.g. phone-anil)" required maxLength={64} pattern="[A-Za-z0-9_. \-]+" title="letters, digits, space, dot, underscore and hyphen" />
               <select className="input" name="kind" value={kind} onChange={(e) => setKind(e.target.value as "phone" | "sdr")}><option value="phone">phone (cell info)</option><option value="sdr">sdr (spectrum)</option></select>
               <input className="input" name="authorization_ref" placeholder="authorization ref (e.g. own device)" required />
               {kind === "sdr" && <><input className="input" name="latitude" type="number" step="any" placeholder="surveyed latitude" required /><input className="input" name="longitude" type="number" step="any" placeholder="surveyed longitude" required /></>}
               <input className="input md:col-span-1" name="notes" placeholder="notes" />
               <button className="btn" disabled={reg.busy}>Register sensor</button>
-              <ErrorBox error={reg.error} />
+              <div className="col-span-2 md:col-span-3"><ErrorBox error={reg.error} /></div>
             </form>)}
           {created && (
             <div className="mt-3 rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-sm">
@@ -116,7 +116,7 @@ python3 cellguard_agent.py --server ${server} ${created.kind === "phone" ? "phon
             <td>{o.match_source === "reference" ? <Pill tone="green">reference</Pill> : o.match_source === "observed" ? <Pill tone="amber">not in reference</Pill> : <span className="text-xs">—</span>}
               {o.matched_cell_id && <Link className="ml-1 text-[10px] text-sky-300" to={`/cell/${o.matched_cell_id}`}>cell</Link>}</td></tr>)}</tbody></table></div>
           : <p className="text-sm text-slate-500">No cell reports yet.</p>}
-        <p className="mt-2 text-xs text-slate-500">Handset values are the modem's own reports (3GPP TS 36.133 RSRP accuracy ±6 dB). Serving-cell values of matched cells also appear in Signal Analytics as VERIFIED_SOURCE measurements; cells first seen live are placed at the device position (ESTIMATED, ±5 km) because the tower position is unknown.</p>
+        <p className="mt-2 text-xs text-slate-500">Handset values are the modem's own reports (3GPP TS 36.133 RSRP accuracy ±6 dB). Serving-cell values of matched cells also appear in Signal Analytics as VERIFIED_SOURCE measurements; cells first seen live are placed at the device position (ESTIMATED, ±5 km), then from the 3rd located report at the signal-weighted centroid of the reports, with a computed precision.</p>
       </Card>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
