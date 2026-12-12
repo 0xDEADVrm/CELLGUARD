@@ -79,6 +79,44 @@ export default function SignalAnalytics() {
           <div className="mt-2"><Note>Device-reported values from different vendors/chipsets are not directly comparable; compare like with like and record the device and calibration.</Note></div>
         </Card>
       </div>
+      <LiveCellHistory />
     </Page>
+  );
+}
+
+interface LiveCell { mcc: string; mnc: string; rat: string; cell_identity: number; reports: number }
+interface Hist { points: { t: string; rsrp: number | null; rsrq: number | null; sinr: number | null; device_id: number; measurement_source: string }[];
+  baseline: { samples: number; frozen: boolean; confidence: string; stats: { rsrp?: { median: number; mad: number } | null; rsrq?: { median: number; mad: number } | null } } | null; neighbours_seen: number; data_status: string }
+
+function LiveCellHistory() {
+  const { data: cells } = useApi<LiveCell[]>("/api/field/live-cells");
+  const [k, setK] = useState(0);
+  const [hours, setHours] = useState(168);
+  const [m, setM] = useState<"rsrp" | "rsrq" | "sinr">("rsrp");
+  const c = cells?.[k];
+  const url = c ? `/api/field/cell-history?mcc=${c.mcc}&mnc=${c.mnc}&rat=${c.rat}&cell_identity=${c.cell_identity}&hours=${hours}` : null;
+  const { data: h, error } = useApi<Hist>(url, [url]);
+  const live = (h?.points ?? []).filter((p) => p.measurement_source !== "replay" && p[m] !== null);
+  const rep = (h?.points ?? []).filter((p) => p.measurement_source === "replay" && p[m] !== null);
+  const bs = m === "sinr" ? null : h?.baseline?.stats[m];
+  const t = h?.points.map((p) => p.t) ?? [];
+  return (
+    <Card title="Live serving-cell history (your phones)" className="mt-4" right={cells?.length ? <div className="flex gap-2">
+      <select className="input w-72" value={k} onChange={(e) => setK(Number(e.target.value))}>{cells.map((x, i) => <option key={i} value={i}>{x.rat} {x.mcc}-{x.mnc} cell {x.cell_identity} ({x.reports})</option>)}</select>
+      <select className="input w-24" value={m} onChange={(e) => setM(e.target.value as "rsrp")}><option value="rsrp">RSRP</option><option value="rsrq">RSRQ</option><option value="sinr">SINR</option></select>
+      <select className="input w-28" value={hours} onChange={(e) => setHours(Number(e.target.value))}>{[6, 24, 168, 720, 2160].map((x) => <option key={x} value={x}>{x < 48 ? `${x} h` : `${x / 24} d`}</option>)}</select></div> : undefined}>
+      <ErrorBox error={error} />
+      {!cells ? <Loading /> : !cells.length ? <p className="text-sm text-slate-500">No live serving-cell reports yet. Connect a phone in Live Monitor; its serving cells appear here.</p> : (<>
+        <Plot height={300} data={[
+          { x: live.map((p) => p.t), y: live.map((p) => p[m]), type: "scatter", mode: "markers", name: "live (modem report)", marker: { size: 4, color: "#38bdf8" } },
+          ...(rep.length ? [{ x: rep.map((p) => p.t), y: rep.map((p) => p[m]), type: "scatter", mode: "markers", name: "REPLAY (not live)", marker: { size: 4, color: "#a78bfa" } }] : []),
+          ...(bs && t.length ? [{ x: [t[0], t[t.length - 1]], y: [bs.median, bs.median], type: "scatter", mode: "lines", name: "baseline median", line: { color: "#22c55e", dash: "dash" } },
+            { x: [t[0], t[t.length - 1]], y: [bs.median + 4 * 1.4826 * bs.mad, bs.median + 4 * 1.4826 * bs.mad], type: "scatter", mode: "lines", name: "±4 robust σ", line: { color: "#64748b", dash: "dot", width: 1 } },
+            { x: [t[0], t[t.length - 1]], y: [bs.median - 4 * 1.4826 * bs.mad, bs.median - 4 * 1.4826 * bs.mad], type: "scatter", mode: "lines", showlegend: false, line: { color: "#64748b", dash: "dot", width: 1 } }] : []),
+        ]} layout={{ yaxis: { title: m === "rsrp" ? "dBm" : "dB" }, margin: { t: 10, b: 40, l: 55, r: 10 }, legend: { orientation: "h" } }} />
+        <p className="text-xs text-slate-500">{h?.data_status}. {live.length} live points{rep.length ? `, ${rep.length} replayed (shown separately)` : ""}; {h?.neighbours_seen ?? 0} distinct neighbour PCIs on this RAT seen by the same devices.
+          {h?.baseline ? ` Baseline: ${h.baseline.samples} samples, ${h.baseline.confidence} confidence${h.baseline.frozen ? ", reviewed" : ""} (derived from your field data, not operator-calibrated).` : " No baseline for this cell yet (Network Baselines → Recompute)."} Handset RSRP accuracy is about ±6 dB absolute (3GPP TS 36.133 / 38.133).</p>
+      </>)}
+    </Card>
   );
 }

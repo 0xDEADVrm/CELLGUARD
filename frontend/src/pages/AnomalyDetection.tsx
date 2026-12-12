@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card, ErrorBox, KV, Loading, Note, Page, Pill, Plot } from "../components/ui";
-import { api, fmt } from "../lib/api";
+import { api, download, fmt } from "../lib/api";
 import { useAction, useApi } from "../lib/hooks";
 import { useAuth } from "../lib/auth";
 
@@ -100,6 +100,48 @@ export default function AnomalyDetection() {
           </>
         )}
       </Card>
+      <Explainability />
     </Page>
   );
+}
+
+interface FP { detectors: { detector: string; total: number; reviewed: number; true_positive: number; false_positive: number; benign: number; needs_more_data: number; confirmed_incident: number; false_positive_rate_reviewed: number | null }[]; note: string }
+interface ModelV { id: number; name: string; version: string; algorithm: string; trained_at: string; is_active: boolean; threshold: number | null; sha256: string | null }
+interface SH { history: { alert_id: number; t: string; score: number | null; detector: string; disposition: string | null }[]; feature_importance: { feature: string; alerts: number; top1: number; mean_abs_robust_z: number }[]; note: string }
+
+function Explainability() {
+  const { data: models } = useApi<ModelV[]>("/api/anomaly/models");
+  const { data: fp } = useApi<FP>("/api/anomaly/false-positives");
+  const { data: sh } = useApi<SH>("/api/anomaly/score-history");
+  const [rep, setRep] = useState<Record<string, unknown> | null>(null);
+  const openRep = async (id: number) => setRep(await api.get(`/api/anomaly/evaluation-report/${id}`));
+  return (<>
+    <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <Card title="Model versions">
+        {!models ? <Loading /> : !models.length ? <p className="text-sm text-slate-500">No model trained yet.</p> :
+          <div className="max-h-72 overflow-auto"><table className="tbl"><thead><tr><th>ID</th><th>Algorithm</th><th>Version</th><th>Trained (UTC)</th><th>Threshold</th><th>SHA-256</th><th /></tr></thead>
+            <tbody>{models.map((m) => <tr key={m.id}><td>{m.id}{m.is_active && <span className="ml-1"><Pill tone="green">active</Pill></span>}</td><td>{m.algorithm}</td><td className="mono text-xs">{m.version}</td>
+              <td className="text-xs">{fmt.utc(m.trained_at)}</td><td>{fmt.num(m.threshold, 3)}</td><td className="mono text-[10px]" title={m.sha256 ?? ""}>{m.sha256?.slice(0, 12) ?? "—"}…</td>
+              <td className="whitespace-nowrap"><button className="text-xs text-sky-300" onClick={() => openRep(m.id)}>report</button>
+                <button className="ml-2 text-xs text-sky-300" onClick={() => download(`/api/anomaly/evaluation-report/${m.id}`, `cellguard_model_${m.id}_evaluation.json`)}>JSON</button></td></tr>)}</tbody></table></div>}
+        {rep && <div className="mt-3 text-xs"><KV rows={[["Validation kind", String(rep.validation_kind)], ["Seed", String(rep.seed)], ["Dataset SHA-256", <span key="d" className="mono break-all">{String(rep.dataset_sha256)}</span>],
+          ["Selected detector", String(rep.selected_detector)], ["Reproduce", <span key="r" className="mono">{String(rep.reproduce)}</span>]]} /></div>}
+      </Card>
+      <Card title="Analyst-reviewed outcomes per detector">
+        {!fp ? <Loading /> : !fp.detectors.length ? <p className="text-sm text-slate-500">No alerts yet.</p> :
+          <div className="max-h-72 overflow-auto"><table className="tbl"><thead><tr><th>Detector / rule</th><th>Alerts</th><th>Reviewed</th><th>True pos.</th><th>False pos. + benign</th><th>FP rate (reviewed)</th></tr></thead>
+            <tbody>{fp.detectors.map((d) => <tr key={d.detector}><td className="mono text-xs">{d.detector}</td><td>{d.total}</td><td>{d.reviewed}</td><td>{d.true_positive + d.confirmed_incident}</td><td>{d.false_positive + d.benign}</td>
+              <td>{d.false_positive_rate_reviewed == null ? "—" : `${(d.false_positive_rate_reviewed * 100).toFixed(0)} %`}</td></tr>)}</tbody></table></div>}
+        <p className="mt-2 text-xs text-slate-500">{fp?.note} Record dispositions in the Alert Center to fill this table.</p>
+      </Card>
+    </div>
+    <Card title="Anomaly-score history and feature importance" className="mt-4">
+      {!sh ? <Loading /> : !sh.history.length ? <p className="text-sm text-slate-500">No ML-scored alerts yet. Run a stream test above (synthetic) to produce one.</p> :
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Plot height={260} data={[{ x: sh.history.map((h) => h.t), y: sh.history.map((h) => h.score), text: sh.history.map((h) => `#${h.alert_id} ${h.detector} ${h.disposition ?? "unreviewed"}`), type: "scatter", mode: "markers", marker: { size: 6, color: sh.history.map((h) => (h.disposition === "false_positive" || h.disposition === "benign" ? "#94a3b8" : h.disposition ? "#22c55e" : "#38bdf8")) } }]} layout={{ yaxis: { title: "ranking score" }, margin: { t: 10, b: 40, l: 55, r: 10 } }} />
+          <Plot height={260} data={[{ type: "bar", orientation: "h", y: sh.feature_importance.slice(0, 12).map((f) => f.feature).reverse(), x: sh.feature_importance.slice(0, 12).map((f) => f.alerts).reverse(), text: sh.feature_importance.slice(0, 12).map((f) => `mean |z| ${f.mean_abs_robust_z}`).reverse(), marker: { color: "#a78bfa" } }]} layout={{ xaxis: { title: "alerts where feature was a top contributor" }, margin: { t: 10, b: 40, l: 140, r: 10 } }} />
+        </div>}
+      <p className="mt-2 text-xs text-slate-500">{sh?.note}</p>
+    </Card>
+  </>);
 }

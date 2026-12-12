@@ -27,7 +27,7 @@ final class ActivityLog
         'anomaly' => 'AI Anomaly Detection', 'localization' => 'Source Localization', 'lab' => 'Attack & Defense Lab',
         'forensics' => 'Digital Forensics', 'alerts' => 'Alert Center', 'reports' => 'Reports',
         'admin' => 'Settings & Admin', 'overview' => 'Overview', 'live' => 'Live Monitor', 'auth' => 'Authentication',
-        'activity' => 'User Activity', 'gateway' => 'System',
+        'activity' => 'User Activity', 'gateway' => 'System', 'field' => 'Field Validation',
     ];
 
     /** SPA route → page name (page-view beacons). */
@@ -37,7 +37,7 @@ final class ActivityLog
         '/crypto' => 'Encryption Center', '/security' => 'MITM & Security Monitor', '/anomaly' => 'AI Anomaly Detection',
         '/localization' => 'Source Localization', '/lab' => 'Attack & Defense Lab', '/forensics' => 'Digital Forensics',
         '/alerts' => 'Alert Center', '/reports' => 'Reports', '/admin' => 'Settings & Admin', '/live' => 'Live Monitor',
-        '/activity' => 'User Activity',
+        '/activity' => 'User Activity', '/field' => 'Field Validation', '/baselines' => 'Network Baselines',
     ];
 
     public static function record(array $e, mixed $ts): array

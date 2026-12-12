@@ -31,7 +31,7 @@ use Throwable;
  */
 class RecordActivity
 {
-    private const ANALYSIS = ['signal', 'spectrum', 'rf', 'crypto', 'security', 'anomaly', 'localization', 'lab', 'reports'];
+    private const ANALYSIS = ['signal', 'spectrum', 'rf', 'crypto', 'security', 'anomaly', 'localization', 'lab', 'reports', 'field'];
 
     public function handle(Request $request, Closure $next): Response
     {

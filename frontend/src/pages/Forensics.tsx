@@ -15,6 +15,8 @@ export default function Forensics() {
   const [sel, setSel] = useState<number | null>(null);
   useEffect(() => { if (cases?.length && sel === null) setSel(cases[0].id); }, [cases, sel]);
   const { data: c, reload: reloadCase } = useApi<CaseFull>(sel ? `/api/forensics/cases/${sel}` : null, [sel]);
+  const { data: sessions } = useApi<{ id: number; name: string; device: string; started_at: string; ended_at: string | null; observations: number; case_id: number | null; evidence_id: number | null }[]>("/api/field/sessions");
+  const linkedSessions = (sessions ?? []).filter((x) => x.case_id === sel);
   const [cust, setCust] = useState<{ id: number; data: Custody } | null>(null);
   const [ver, setVer] = useState<Record<number, { match: boolean; actual: string | null; note: string }>>({});
   const create = useAction(async (f: FormData) => { const r = await api.post<Case>("/api/forensics/cases", Object.fromEntries(f)); reload(); setSel(r.id); });
@@ -80,6 +82,8 @@ export default function Forensics() {
               </Card>)}
             <div className="grid gap-4 lg:grid-cols-2">
               <Card title="Linked alerts">{c.alerts.length === 0 ? <p className="text-sm text-slate-400">None. Link alerts from the Alert Center.</p> : <ul className="space-y-1 text-sm">{c.alerts.map((a) => <li key={a.id} className="flex items-center gap-2"><Severity s={a.severity} />#{a.id} {a.title} <Pill>{a.disposition ?? a.classification}</Pill></li>)}</ul>}</Card>
+              <Card title="Linked field sessions">{linkedSessions.length === 0 ? <p className="text-sm text-slate-400">None. Send a field session to this case from Field Validation.</p> : <ul className="space-y-1 text-sm">{linkedSessions.map((x) => <li key={x.id}>#{x.id} {x.name} · {x.device} · {fmt.utc(x.started_at)} → {x.ended_at ? fmt.utc(x.ended_at) : "running"} · {x.observations} obs{x.evidence_id && <span className="ml-1"><Pill>evidence #{x.evidence_id}</Pill></span>}</li>)}</ul>}
+                <p className="mt-1 text-xs text-slate-500">The signed export (raw JSONL + derived observations + manifest) is stored as evidence with its SHA-256; re-verify it with “Verify” above or under Field Validation.</p></Card>
               <Card title="Investigator notes">
                 <ul className="mb-2 space-y-1 text-sm">{c.notes.map((n) => <li key={n.id}><span className="text-xs text-slate-500">{fmt.utc(n.created_at)} · {n.author}:</span> {n.text}</li>)}</ul>
                 {can("investigator") && <div className="flex gap-2"><input className="input" value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Add note (stored with author + UTC time)" /><button className="btn" disabled={!noteText} onClick={() => { note.run(noteText); setNoteText(""); }}>Add</button></div>}

@@ -348,11 +348,15 @@ def map_layers(hours: int = Query(24, ge=1, le=24 * 31), device_id: int | None =
             e = (a.telemetry or {}).get("estimate") or {}
             if e.get("lat") is not None:
                 locs.append({"alert_id": a.id, "lat": e["lat"], "lon": e["lon"], "ellipse": e.get("ellipse"),
-                             "quality": e.get("quality"), "data_status": "ESTIMATED", "source": "live SDR"})
+                             "ellipse_latlon": e.get("ellipse_latlon"), "quality": e.get("quality"),
+                             "data_status": "ESTIMATED", "source": "live SDR"})
         for r in db.query(LocalizationRun).filter(LocalizationRun.est_lat.isnot(None)).order_by(LocalizationRun.id.desc())\
                 .limit(20):
             locs.append({"run_id": r.id, "lat": r.est_lat, "lon": r.est_lon, "semi_major_95_m": r.semi_major_95_m,
-                         "ellipse": (r.result or {}).get("ellipse"), "quality": r.quality, "data_status": r.data_status,
+                         "ellipse": (r.result or {}).get("ellipse"),
+                         "ellipse_latlon": (r.result or {}).get("ellipse_latlon")
+                         or ((r.result or {}).get("estimate") or {}).get("ellipse_latlon"),
+                         "quality": r.quality, "data_status": r.data_status,
                          "source": f"localization run ({r.mode})"})
         out["localization"] = locs
     if "alerts" in want:

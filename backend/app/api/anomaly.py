@@ -229,3 +229,28 @@ def evaluation_report(model_id: int, db: Session = Depends(get_db), _=Depends(vi
             "evaluation": ev, "validation_kind": "simulated (synthetic telemetry); not a field validation",
             "reproduce": f"POST /api/anomaly/evaluate {{\"seed\": {ev.get('seed')}, \"target_fpr\": "
                          f"{ev.get('target_fpr_validation', 0.01)}}} → identical metrics (deterministic seed)"}
+
+
+@router.get("/score-history")
+def score_history(limit: int = 500, db: Session = Depends(get_db), _=Depends(viewer)):
+    """Anomaly-score history of ML-scored alerts and how often each feature was among the top contributors.
+
+    The importance figure counts the features that drove alerts (largest robust z). It is a description of past
+    alerts, not a global model attribution, and the scores are ranking scores, not probabilities."""
+    rows = db.query(Alert).filter(Alert.score_kind == "ranking").order_by(Alert.id.desc()).limit(min(limit, 5000)).all()
+    hist, imp = [], {}
+    for a in reversed(rows):
+        t = a.telemetry or {}
+        hist.append({"alert_id": a.id, "t": iso(a.created_at), "score": a.score, "detector": a.detector,
+                     "model_id": t.get("model_id"), "disposition": a.disposition, "data_status": a.data_status})
+        for rank, c in enumerate(t.get("contributions") or []):
+            d = imp.setdefault(c["feature"], {"feature": c["feature"], "alerts": 0, "top1": 0, "abs_z_sum": 0.0})
+            d["alerts"] += 1
+            d["top1"] += rank == 0
+            d["abs_z_sum"] += abs(c.get("robust_z") or 0.0)
+    feats = [{"feature": d["feature"], "alerts": d["alerts"], "top1": d["top1"],
+              "mean_abs_robust_z": round(d["abs_z_sum"] / d["alerts"], 2)} for d in imp.values()]
+    return {"history": hist, "feature_importance": sorted(feats, key=lambda d: (-d["alerts"], -d["mean_abs_robust_z"])),
+            "note": "Ranking scores (higher = more unusual), not probabilities of malicious activity. Feature importance "
+                    "= how often a feature was among the top contributors of an alert (robust z against the training "
+                    "baseline); it describes past alerts only."}

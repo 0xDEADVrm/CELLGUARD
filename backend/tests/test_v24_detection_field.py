@@ -202,3 +202,26 @@ def test_ml_evaluation_is_reproducible(client, inv_h, viewer_h):
     m = rep["metrics"].get("window_persist2") or rep["metrics"]["window"]
     assert {"precision", "recall", "f1", "fpr", "fnr", "tp", "fp", "tn", "fn"} <= set(m)
     assert rep["seed"] == 7 and len(rep["dataset_sha256"]) == 64 and "simulated" in rep["validation_kind"]
+
+
+def test_score_history_and_feature_importance(client, inv_h, viewer_h):
+    client.post("/api/anomaly/evaluate", headers=inv_h, json={"seed": 11, "quick": True})
+    s = client.post("/api/anomaly/stream-test", json={"kind": "rogue_cell", "seed": 4, "persist_alerts": True},
+                    headers=inv_h).json()
+    h = client.get("/api/anomaly/score-history", headers=viewer_h).json()
+    assert "not probabilities" in h["note"]
+    if s["alert_id"]:
+        assert any(x["alert_id"] == s["alert_id"] for x in h["history"])
+        assert h["feature_importance"] and {"feature", "alerts", "top1", "mean_abs_robust_z"} <= set(
+            h["feature_importance"][0])
+
+
+def test_map_layers_label_sources(client, admin_h, viewer_h):
+    _, h = _dev(client, admin_h, "phone-map24b")
+    _post(client, h, [{"rat": "4G", "mcc": "001", "mnc": "01", "tac": 7, "cell_identity": 4300001, "pci": 9,
+                       "rsrp": -90, "registered": True, "lat": 12.97, "lon": 77.59, "accuracy_m": 8,
+                       "observed_at": _now(-30)}])
+    m = client.get("/api/field/map?layers=sensors,heatmap,live_cells,localization", headers=viewer_h).json()
+    assert m["sensors"] and m["sensors"][0]["data_status"] == "MEASURED"
+    assert any(c["data_status"] == "ESTIMATED" for c in m["live_cells"])
+    assert m["heatmap"] and "localization" in m and "not the real tower" in m["legend"]["live_cells"]

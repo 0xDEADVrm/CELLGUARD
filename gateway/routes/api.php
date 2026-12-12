@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\EngineProxyController;
 use App\Http\Controllers\Api\ForensicsController;
 use App\Services\EngineClient;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,8 +23,20 @@ use Illuminate\Support\Facades\Route;
 Route::get('health', [AdminController::class, 'health']);
 Route::post('auth/login', [AuthController::class, 'login']);
 // Live sensors authenticate with their own device token (X-Device-Token); the engine verifies it.
-Route::post('live/ingest/{kind}', fn (Request $r, EngineClient $engine, string $kind) => $engine->forward($r, 'api/live/ingest/'.$kind))
-    ->where('kind', 'cells|sweeps');
+// v2.4: rate-limited per device token (CELLGUARD_INGEST_RATE_LIMIT_PER_MINUTE); agents back off on 429 and keep
+// their queue, so throttling delays data but never loses it.
+Route::post('live/ingest/{kind}', function (Request $r, EngineClient $engine, string $kind) {
+    $tok = (string) $r->header('X-Device-Token', '');
+    $key = 'ingest:'.hash('sha256', $tok !== '' ? $tok : 'ip:'.$r->ip());
+    $limit = (int) config('cellguard.ingest_rate_limit_per_minute');
+    if (RateLimiter::tooManyAttempts($key, $limit)) {
+        return response()->json(['detail' => 'too many requests from this sensor; retry later (queued data is kept)'], 429)
+            ->header('Retry-After', (string) RateLimiter::availableIn($key));
+    }
+    RateLimiter::hit($key, 60);
+
+    return $engine->forward($r, 'api/live/ingest/'.$kind);
+})->where('kind', 'cells|sweeps|heartbeat');
 
 if (config('cellguard.env') !== 'prod') {
     // Engine OpenAPI explorer (disabled in production on both sides).

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ExplainPanel } from "../components/Explain";
 import { Card, DataStatus, ErrorBox, JsonView, KV, Loading, Page, Pill, Severity } from "../components/ui";
 import { api, download, fmt } from "../lib/api";
 import { useAction, useApi } from "../lib/hooks";
@@ -46,6 +47,7 @@ export default function AlertCenter() {
               ["Score", sel.score !== null ? `${fmt.num(sel.score, 3)} (${sel.score_kind}${sel.score_kind === "ranking" ? " — not a probability" : ""})` : "rule-based"], ["Confidence", sel.confidence],
               ["Detector", `${sel.detector} v${sel.detector_version}`], ["Created (UTC)", fmt.utc(sel.created_at)], ["Observation window", sel.observation_start ? `${fmt.utc(sel.observation_start)} → ${fmt.utc(sel.observation_end)}` : "—"],
               ["Recommended action", <span key="r" className="text-emerald-300">{sel.recommended_action}</span>], ["Case", sel.case_id ? `#${sel.case_id}` : "—"]]} />
+            <details className="mt-2" open={sel.detector.startsWith("live:") || !!sel.telemetry?.model_id}><summary className="cursor-pointer text-sm font-semibold text-sky-200">Why this alert?</summary><div className="mt-2"><ExplainPanel key={sel.id} alertId={sel.id} /></div></details>
             <details className="mt-2"><summary className="cursor-pointer text-sm text-slate-300">Related telemetry & evidence references</summary><JsonView value={{ telemetry: sel.telemetry, evidence_refs: sel.evidence_refs }} /></details>
             {can("analyst") && (
               <div className="mt-3 space-y-2 border-t border-slate-800 pt-3">

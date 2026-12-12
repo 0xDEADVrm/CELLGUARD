@@ -221,7 +221,12 @@ def _obs_dict(o: LiveCellObservation, names: dict, db: Session | None = None, ca
             "rat": o.rat, "mcc": o.mcc, "mnc": o.mnc, "lac_tac": o.lac_tac, "cell_identity": o.cell_identity, "pci": o.pci,
             "arfcn": o.arfcn, "registered": o.registered, "rsrp": o.rsrp, "rsrq": o.rsrq, "sinr": o.sinr, "rssi": o.rssi,
             "probe_lat": o.probe_lat, "probe_lon": o.probe_lon, "probe_accuracy_m": o.probe_accuracy_m,
-            "matched_cell_id": o.matched_cell_id, "match_source": o.match_source}
+            "matched_cell_id": o.matched_cell_id, "match_source": o.match_source,
+            "received_at": iso(o.received_at), "measurement_source": o.measurement_source or "live",
+            "location_source": o.location_source, "location_age_s": o.location_age_s, "seq": o.seq,
+            "event_id": o.event_id, "validation_status": o.validation_status,
+            "validation_warnings": o.validation_warnings or [], "ingest_latency_ms": o.ingest_latency_ms,
+            "transition": o.transition, "schema_version": o.schema_version}
 
 
 def _sweep_dict(s: LiveSpectrumSweep, names: dict, with_power=True) -> dict:

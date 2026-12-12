@@ -215,6 +215,27 @@ class ForensicsController extends ApiController
             'telemetry' => $snap['telemetry'], 'evidence_refs' => $snap['evidence_refs'], 'detector' => $a->detector,
             'detector_version' => $a->detector_version, 'data_status' => $a->data_status,
             'snapshot_taken_at' => Time::iso(Time::now())];
+        // v2.4: preserve the raw sensor records (as sent, with SHA-256) and the original timestamps they refer to.
+        foreach ((array) $snap['evidence_refs'] as $ref) {
+            $ref = (array) $ref;
+            if (($ref['type'] ?? null) === 'live_raw_record' && ! empty($ref['id'])) {
+                $r = DB::table('live_raw_record')->find((int) $ref['id']);
+                if ($r) {
+                    $snapshot['raw_records'][] = ['raw_record_id' => (int) $r->id, 'sha256' => $r->sha256,
+                        'received_at' => Time::iso($r->received_at), 'event_id' => $r->event_id, 'payload' => $r->payload];
+                }
+            }
+            if (($ref['type'] ?? null) === 'live_cell_observation' && ! empty($ref['id'])) {
+                $o = DB::table('live_cell_observation')->find((int) $ref['id']);
+                if ($o) {
+                    $snapshot['observations'][] = ['id' => (int) $o->id, 'observed_at_device' => Time::iso($o->observed_at),
+                        'received_at_server' => Time::iso($o->received_at), 'event_id' => $o->event_id,
+                        'seq' => $o->seq === null ? null : (int) $o->seq, 'measurement_source' => $o->measurement_source,
+                        'location_source' => $o->location_source,
+                        'raw_record_id' => $o->raw_record_id === null ? null : (int) $o->raw_record_id];
+                }
+            }
+        }
         ksort($snapshot);
         $data = json_encode($snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
         $eid = DB::transaction(function () use ($c, $a, $data, $u) {

@@ -14,7 +14,13 @@ interface Obs {
   id: number; device: string; observed_at: string; rat: string; mcc: string | null; mnc: string | null; lac_tac: number | null;
   cell_identity: number | null; pci: number | null; arfcn: number | null; registered: boolean; rsrp: number | null; rsrq: number | null;
   sinr: number | null; rssi: number | null; probe_lat: number | null; probe_lon: number | null; match_source: string | null; matched_cell_id: number | null; reference_available: boolean | null;
+  received_at?: string | null; measurement_source?: string | null; location_source?: string | null; location_age_s?: number | null; seq?: number | null;
+  validation_status?: string | null; validation_warnings?: string[] | null; ingest_latency_ms?: number | null; transition?: string | null;
 }
+interface PipeDev { device_id: number; device: string; accepted: number; duplicates: number; rejected: number; ingest_success_rate: number | null; seq_gaps: number;
+  latency_ms: { p50: number | null; p95: number | null }; queue_depth: number | null; clock_offset_s: number | null; agent_version: string | null; last_heartbeat_at: string | null;
+  diagnostics: { location?: { fix: boolean; provider: string | null }; cellinfo?: { cells: number }; battery?: { percentage?: number }; storage_full?: boolean; last_error?: string | null } | null }
+interface Pipe { window_hours: number; devices: PipeDev[]; totals: { accepted: number; rejected: number; duplicates: number; seq_gaps: number; ingest_success_rate: number | null } }
 interface Sweep { id: number; device: string; observed_at: string; f_start_hz: number; bin_hz: number; power_db: number[]; noise_floor_db: number; occupancy: number; peak_hz: number; peak_db: number; units: string }
 interface Alert { id: number; severity: string; title: string; category: string; created_at: string; data_status: string; detector: string; status: string }
 interface Status {
@@ -27,6 +33,7 @@ export default function LiveMonitor() {
   const { can } = useAuth();
   const isAdmin = can("admin");
   const { data: st, error } = usePolling<Status>("/api/live/status", 3000);
+  const { data: pipe } = usePolling<Pipe>("/api/live/pipeline?hours=24", 15000);
   const [created, setCreated] = useState<(Device & { token: string }) | null>(null);
   const [kind, setKind] = useState<"phone" | "sdr">("phone");
   const reg = useAction(async (f: FormData) => {
@@ -94,8 +101,10 @@ export default function LiveMonitor() {
               <div className="font-semibold text-amber-200">Device token for “{created.name}” — shown once, copy it now</div>
               <div className="mono mt-1 break-all text-xs text-amber-100">{created.token}</div>
               <div className="mt-2 text-xs text-slate-300">On the device ({created.kind === "phone" ? "Android + Termux + Termux:API" : "PC with an RTL-SDR"}):</div>
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{`export CELLGUARD_DEVICE_TOKEN=${created.token}
-python3 cellguard_agent.py --server ${server} ${created.kind === "phone" ? "phone --interval 15" : "rtl-power -f 925M:960M:10k -i 10 -g 30"}`}</pre>
+              <pre className="mt-1 overflow-x-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{`echo '${created.token}' > ~/.cellguard_token && chmod 600 ~/.cellguard_token
+python3 cellguard_agent.py --server ${server} --token-file ~/.cellguard_token doctor
+python3 cellguard_agent.py --server ${server} --token-file ~/.cellguard_token ${created.kind === "phone" ? "phone --interval 15 --location gps" : "rtl-power -f 925M:960M:10k -i 10 -g 30"}`}</pre>
+              <div className="mt-1 text-[11px] text-slate-400">The agent keeps every capture in a local queue (~/.cellguard/queue.db) until the server acknowledges it, so Wi-Fi drops or a stopped laptop lose nothing. Add --allow-http only for a plain-HTTP trial on your own network.</div>
               <button className="btn-ghost mt-1 text-xs" onClick={() => setCreated(null)}>I have stored it — hide</button>
             </div>)}
         </Card>
@@ -107,19 +116,37 @@ python3 cellguard_agent.py --server ${server} ${created.kind === "phone" ? "phon
         </Card>
       </div>
 
+      {!!pipe?.devices.length && <Card title="Delivery pipeline (24 h)" className="mt-4" right={<Link className="text-xs text-sky-300" to="/field">Field Validation →</Link>}>
+        <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Sensor</th><th>Accepted</th><th>Duplicates</th><th>Rejected</th><th>Success</th><th>Seq gaps</th><th>Latency p50 / p95</th><th>Agent queue</th><th>Clock offset</th><th>GPS / cell API</th><th>Agent</th></tr></thead>
+          <tbody>{pipe.devices.map((d) => <tr key={d.device_id}>
+            <td className="text-xs">{d.device}</td><td>{d.accepted}</td><td>{d.duplicates}</td><td className={d.rejected ? "text-amber-300" : ""}>{d.rejected}</td>
+            <td>{d.ingest_success_rate == null ? "—" : `${(d.ingest_success_rate * 100).toFixed(1)} %`}</td><td className={d.seq_gaps ? "text-amber-300" : ""}>{d.seq_gaps}</td>
+            <td className="text-xs">{d.latency_ms.p50 == null ? "—" : `${Math.round(d.latency_ms.p50)} / ${Math.round(d.latency_ms.p95 ?? 0)} ms`}</td>
+            <td>{d.queue_depth ?? "—"}{d.diagnostics?.storage_full && <Pill tone="red">storage full</Pill>}</td>
+            <td className={Math.abs(d.clock_offset_s ?? 0) > 30 ? "text-amber-300" : ""}>{d.clock_offset_s == null ? "—" : `${d.clock_offset_s.toFixed(1)} s`}</td>
+            <td className="text-xs">{d.diagnostics ? <>{d.diagnostics.location?.fix ? <Pill tone="green">{d.diagnostics.location.provider ?? "fix"}</Pill> : <Pill tone="amber">no fix</Pill>} {d.diagnostics.cellinfo ? <Pill tone={d.diagnostics.cellinfo.cells ? "green" : "amber"}>{d.diagnostics.cellinfo.cells} cells</Pill> : null}</> : <span className="text-slate-500">no heartbeat (agent &lt; 2.4)</span>}</td>
+            <td className="mono text-[10px]">{d.agent_version ?? "—"}{d.diagnostics?.last_error && <div className="text-rose-300" title={d.diagnostics.last_error}>last error</div>}</td></tr>)}</tbody></table></div>
+        <p className="mt-2 text-xs text-slate-500">Latency = device observation time → server receipt, so it includes time spent in the agent's offline queue. Duplicates are re-sent records the server already had (acknowledged, not stored twice). Rejected records are kept with their reason under Field Validation.</p>
+      </Card>}
+
       <Card title="Cell reports from phones (latest 50)" className="mt-4">
         {!!st?.plmns_without_reference?.length && <div className="mb-3"><Note tone="warn">
           Your phones are on network{st.plmns_without_reference.length > 1 ? "s" : ""} <b className="mono">{st.plmns_without_reference.join(", ")}</b>, which
           {st.plmns_without_reference.length > 1 ? " have" : " has"} no reference towers loaded, so the unknown-cell check is off for
           {st.plmns_without_reference.length > 1 ? " them" : " it"}. Fetch an OpenCelliD area around you (below), or import a CSV under
           Settings &amp; Admin → Data sources.</Note></div>}
-        {st?.observations.length ? <div className="max-h-96 overflow-auto"><table className="tbl"><thead><tr><th>UTC</th><th>Device</th><th>RAT</th><th>PLMN</th><th>TAC/LAC</th><th>Cell ID</th><th>PCI</th><th>ARFCN</th><th>RSRP</th><th>RSRQ</th><th>SINR</th><th>RSSI</th><th>Match</th></tr></thead>
+        {st?.observations.length ? <div className="max-h-96 overflow-auto"><table className="tbl"><thead><tr><th>UTC</th><th>Device</th><th>RAT</th><th>PLMN</th><th>TAC/LAC</th><th>Cell ID</th><th>PCI</th><th>ARFCN</th><th>RSRP</th><th>RSRQ</th><th>SINR</th><th>RSSI</th><th>Match</th><th>Provenance</th></tr></thead>
           <tbody>{st.observations.map((o) => <tr key={o.id} className={o.registered ? "" : "text-slate-500"}>
             <td className="whitespace-nowrap text-xs">{fmt.utc(o.observed_at)}</td><td className="text-xs">{o.device}</td><td>{o.rat}{o.registered && <span className="ml-1 text-[10px] text-emerald-300">serving</span>}</td>
             <td className="mono text-xs">{o.mcc ? `${o.mcc}-${o.mnc}` : "—"}</td><td>{o.lac_tac ?? "—"}</td><td className="mono text-xs">{o.cell_identity ?? "—"}</td><td>{o.pci ?? "—"}</td><td>{o.arfcn ?? "—"}</td>
             <td>{fmt.num(o.rsrp, 0)}</td><td>{fmt.num(o.rsrq, 1)}</td><td>{fmt.num(o.sinr, 1)}</td><td>{fmt.num(o.rssi, 0)}</td>
             <td>{o.match_source === "reference" ? <Pill tone="green">reference</Pill> : o.match_source === "observed" ? (o.reference_available === false ? <Pill>no reference list</Pill> : <Pill tone="amber">not in reference</Pill>) : <span className="text-xs">—</span>}
-              {o.matched_cell_id && <Link className="ml-1 text-[10px] text-sky-300" to={`/cell/${o.matched_cell_id}`}>cell</Link>}</td></tr>)}</tbody></table></div>
+              {o.matched_cell_id && <Link className="ml-1 text-[10px] text-sky-300" to={`/cell/${o.matched_cell_id}`}>cell</Link>}</td>
+            <td className="whitespace-nowrap text-[10px]">{o.measurement_source === "replay" ? <Pill tone="amber">REPLAY</Pill> : o.measurement_source ? <Pill tone="sky">live</Pill> : <span className="text-slate-500">v1</span>}
+              {o.location_source && <span className="ml-1">{o.location_source}{o.location_age_s != null && o.location_age_s > 60 ? ` (${Math.round(o.location_age_s)} s old)` : ""}</span>}
+              {o.transition && <span className="ml-1 text-amber-300">{o.transition}</span>}
+              {!!o.validation_warnings?.length && <span className="ml-1 text-amber-300" title={o.validation_warnings.join("; ")}>⚠ {o.validation_warnings.length}</span>}
+              {o.seq != null && <span className="ml-1 text-slate-500">#{o.seq}</span>}</td></tr>)}</tbody></table></div>
           : <p className="text-sm text-slate-500">No cell reports yet.</p>}
         <p className="mt-2 text-xs text-slate-500">Handset values are the modem's own reports (RSRP accuracy per 3GPP TS 36.133 for LTE and TS 38.133 for NR, roughly ±6 dB absolute). Neighbour cells usually report only a PCI; Cell ID "—" means the modem did not decode it. Serving-cell values of matched cells also appear in Signal Analytics as VERIFIED_SOURCE measurements; cells first seen live are placed at the device position (ESTIMATED, ±5 km), then from the 3rd located report at the signal-weighted centroid of the reports, with a computed precision. A phone that stays in one place can only place a tower at its own position: move around to improve the estimate.</p>
       </Card>

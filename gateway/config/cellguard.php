@@ -14,7 +14,7 @@
 $keysDir = env('CELLGUARD_KEYS_DIR', dirname(base_path()).'/backend/data/keys');
 
 return [
-    'version' => '2.3.2',
+    'version' => '2.4.0',
     'env' => env('CELLGUARD_ENV', 'dev'),
 
     'engine_url' => rtrim(env('CELLGUARD_ENGINE_URL', 'http://127.0.0.1:8000'), '/'),
@@ -27,6 +27,7 @@ return [
 
     'evidence_dir' => env('CELLGUARD_EVIDENCE_DIR', dirname(base_path()).'/backend/data/evidence'),
     'max_upload_mb' => (int) env('CELLGUARD_MAX_UPLOAD_MB', 50),
+    'ingest_rate_limit_per_minute' => (int) env('CELLGUARD_INGEST_RATE_LIMIT_PER_MINUTE', 120),
     'login_rate_limit_per_minute' => (int) env('CELLGUARD_LOGIN_RATE_LIMIT_PER_MINUTE', 10),
     'lock_after' => 5,
     'lock_minutes' => 15,

@@ -103,6 +103,12 @@ CREATE TABLE live_device (
 	last_seen_at DATETIME, 
 	last_ip VARCHAR(64), 
 	records_received INTEGER NOT NULL, 
+	last_heartbeat_at DATETIME, 
+	agent_version VARCHAR(32), 
+	diagnostics JSON, 
+	clock_offset_s FLOAT, 
+	last_seq BIGINT, 
+	token_expires_at DATETIME, 
 	PRIMARY KEY (id), 
 	UNIQUE (name), 
 	UNIQUE (token_sha256)
@@ -141,6 +147,28 @@ CREATE TABLE model_registry (
 	PRIMARY KEY (id)
 );
 
+CREATE TABLE network_baseline (
+	id INTEGER NOT NULL, 
+	scope VARCHAR(16) NOT NULL, 
+	"key" VARCHAR(96) NOT NULL, 
+	mcc VARCHAR(3), 
+	mnc VARCHAR(3), 
+	rat VARCHAR(4), 
+	cell_identity BIGINT, 
+	stats JSON NOT NULL, 
+	samples INTEGER NOT NULL, 
+	first_seen DATETIME, 
+	last_seen DATETIME, 
+	confidence VARCHAR(16) NOT NULL, 
+	frozen BOOLEAN NOT NULL, 
+	reviewed_by VARCHAR(64), 
+	reviewed_at DATETIME, 
+	notes TEXT NOT NULL, 
+	computed_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	CONSTRAINT uq_baseline_scope_key UNIQUE (scope, "key")
+);
+
 CREATE TABLE network_source (
 	id INTEGER NOT NULL, 
 	name VARCHAR(128) NOT NULL, 
@@ -152,6 +180,14 @@ CREATE TABLE network_source (
 	notes TEXT NOT NULL, 
 	PRIMARY KEY (id), 
 	UNIQUE (name)
+);
+
+CREATE TABLE schema_migration (
+	version VARCHAR(8) NOT NULL, 
+	name VARCHAR(128) NOT NULL, 
+	checksum VARCHAR(64) NOT NULL, 
+	applied_at DATETIME NOT NULL, 
+	PRIMARY KEY (version)
 );
 
 CREATE TABLE system_setting (
@@ -209,9 +245,9 @@ CREATE TABLE alert (
 	FOREIGN KEY(case_id) REFERENCES case_record (id)
 );
 
-CREATE INDEX ix_alert_severity ON alert (severity);
-
 CREATE INDEX ix_alert_created_at ON alert (created_at);
+
+CREATE INDEX ix_alert_severity ON alert (severity);
 
 CREATE INDEX ix_alert_category ON alert (category);
 
@@ -269,6 +305,70 @@ CREATE TABLE evidence_item (
 
 CREATE INDEX ix_evidence_item_case_id ON evidence_item (case_id);
 
+CREATE TABLE live_heartbeat (
+	id INTEGER NOT NULL, 
+	device_id INTEGER NOT NULL, 
+	received_at DATETIME NOT NULL, 
+	sent_at DATETIME, 
+	clock_offset_s FLOAT, 
+	queue_depth INTEGER, 
+	uptime_s FLOAT, 
+	agent_version VARCHAR(32), 
+	status JSON NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(device_id) REFERENCES live_device (id)
+);
+
+CREATE INDEX ix_live_heartbeat_device_id ON live_heartbeat (device_id);
+
+CREATE INDEX ix_live_heartbeat_received_at ON live_heartbeat (received_at);
+
+CREATE TABLE live_ingest_batch (
+	id INTEGER NOT NULL, 
+	device_id INTEGER NOT NULL, 
+	batch_id VARCHAR(64), 
+	kind VARCHAR(16) NOT NULL, 
+	schema_version INTEGER NOT NULL, 
+	received_at DATETIME NOT NULL, 
+	records INTEGER NOT NULL, 
+	accepted INTEGER NOT NULL, 
+	duplicates INTEGER NOT NULL, 
+	rejected INTEGER NOT NULL, 
+	processing_ms FLOAT, 
+	max_latency_ms FLOAT, 
+	seq_first BIGINT, 
+	seq_last BIGINT, 
+	seq_gaps INTEGER NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(device_id) REFERENCES live_device (id)
+);
+
+CREATE INDEX ix_live_ingest_batch_batch_id ON live_ingest_batch (batch_id);
+
+CREATE INDEX ix_live_ingest_batch_device_id ON live_ingest_batch (device_id);
+
+CREATE INDEX ix_live_ingest_batch_received_at ON live_ingest_batch (received_at);
+
+CREATE TABLE live_raw_record (
+	id INTEGER NOT NULL, 
+	device_id INTEGER NOT NULL, 
+	batch_id VARCHAR(64), 
+	event_id VARCHAR(64), 
+	received_at DATETIME NOT NULL, 
+	payload TEXT NOT NULL, 
+	sha256 VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(device_id) REFERENCES live_device (id)
+);
+
+CREATE INDEX ix_live_raw_record_received_at ON live_raw_record (received_at);
+
+CREATE INDEX ix_live_raw_record_batch_id ON live_raw_record (batch_id);
+
+CREATE INDEX ix_live_raw_record_event_id ON live_raw_record (event_id);
+
+CREATE INDEX ix_live_raw_record_device_id ON live_raw_record (device_id);
+
 CREATE TABLE live_spectrum_sweep (
 	id INTEGER NOT NULL, 
 	device_id INTEGER NOT NULL, 
@@ -286,9 +386,9 @@ CREATE TABLE live_spectrum_sweep (
 	FOREIGN KEY(device_id) REFERENCES live_device (id)
 );
 
-CREATE INDEX ix_live_spectrum_sweep_observed_at ON live_spectrum_sweep (observed_at);
-
 CREATE INDEX ix_live_spectrum_sweep_device_id ON live_spectrum_sweep (device_id);
+
+CREATE INDEX ix_live_spectrum_sweep_observed_at ON live_spectrum_sweep (observed_at);
 
 CREATE TABLE signal_capture (
 	id INTEGER NOT NULL, 
@@ -367,6 +467,46 @@ CREATE TABLE custody_event (
 
 CREATE INDEX ix_custody_event_evidence_id ON custody_event (evidence_id);
 
+CREATE TABLE field_session (
+	id INTEGER NOT NULL, 
+	name VARCHAR(128) NOT NULL, 
+	device_id INTEGER NOT NULL, 
+	mode VARCHAR(16) NOT NULL, 
+	test_area VARCHAR(255) NOT NULL, 
+	config JSON NOT NULL, 
+	authorization_ref VARCHAR(255) NOT NULL, 
+	notes TEXT NOT NULL, 
+	created_by VARCHAR(64) NOT NULL, 
+	started_at DATETIME NOT NULL, 
+	ended_at DATETIME, 
+	case_id INTEGER, 
+	evidence_id INTEGER, 
+	last_export_sha256 VARCHAR(64), 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(device_id) REFERENCES live_device (id), 
+	FOREIGN KEY(case_id) REFERENCES case_record (id), 
+	FOREIGN KEY(evidence_id) REFERENCES evidence_item (id)
+);
+
+CREATE INDEX ix_field_session_device_id ON field_session (device_id);
+
+CREATE TABLE live_rejected_record (
+	id INTEGER NOT NULL, 
+	device_id INTEGER NOT NULL, 
+	batch_id VARCHAR(64), 
+	event_id VARCHAR(64), 
+	received_at DATETIME NOT NULL, 
+	reason VARCHAR(255) NOT NULL, 
+	raw_record_id INTEGER, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(device_id) REFERENCES live_device (id), 
+	FOREIGN KEY(raw_record_id) REFERENCES live_raw_record (id)
+);
+
+CREATE INDEX ix_live_rejected_record_received_at ON live_rejected_record (received_at);
+
+CREATE INDEX ix_live_rejected_record_device_id ON live_rejected_record (device_id);
+
 CREATE TABLE live_cell_observation (
 	id INTEGER NOT NULL, 
 	device_id INTEGER NOT NULL, 
@@ -389,12 +529,28 @@ CREATE TABLE live_cell_observation (
 	probe_accuracy_m FLOAT, 
 	matched_cell_id INTEGER, 
 	match_source VARCHAR(16), 
+	event_id VARCHAR(64), 
+	seq BIGINT, 
+	schema_version INTEGER, 
+	batch_id VARCHAR(64), 
+	measurement_source VARCHAR(16), 
+	location_source VARCHAR(16), 
+	location_age_s FLOAT, 
+	validation_status VARCHAR(16), 
+	validation_warnings JSON, 
+	ingest_latency_ms FLOAT, 
+	raw_record_id INTEGER, 
+	transition VARCHAR(32), 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(device_id) REFERENCES live_device (id), 
-	FOREIGN KEY(matched_cell_id) REFERENCES cell (id)
+	FOREIGN KEY(matched_cell_id) REFERENCES cell (id), 
+	UNIQUE (event_id), 
+	FOREIGN KEY(raw_record_id) REFERENCES live_raw_record (id)
 );
 
 CREATE INDEX ix_live_cell_observation_observed_at ON live_cell_observation (observed_at);
+
+CREATE INDEX ix_live_cell_observation_batch_id ON live_cell_observation (batch_id);
 
 CREATE INDEX ix_live_cell_observation_device_id ON live_cell_observation (device_id);
 
@@ -418,6 +574,6 @@ CREATE TABLE measurement (
 	FOREIGN KEY(source_id) REFERENCES network_source (id)
 );
 
-CREATE INDEX ix_measurement_observed_at ON measurement (observed_at);
-
 CREATE INDEX ix_measurement_cell_id ON measurement (cell_id);
+
+CREATE INDEX ix_measurement_observed_at ON measurement (observed_at);

@@ -21,9 +21,11 @@ import Admin from "./pages/Admin";
 import SourceLocalization from "./pages/SourceLocalization";
 import LiveMonitor from "./pages/LiveMonitor";
 import UserActivity from "./pages/UserActivity";
+import FieldValidation from "./pages/FieldValidation";
+import NetworkBaselines from "./pages/NetworkBaselines";
 
 const NAV: [string, string, string, boolean?][] = [
-  ["/", "Overview", "◉"], ["/live", "Live Monitor", "⦿"], ["/map", "Cellular Tower Map", "⌖"], ["/cell", "Cell Information", "ⓘ"],
+  ["/", "Overview", "◉"], ["/live", "Live Monitor", "⦿"], ["/field", "Field Validation", "✓"], ["/baselines", "Network Baselines", "≡"], ["/map", "Cellular Tower Map", "⌖"], ["/cell", "Cell Information", "ⓘ"],
   ["/signal", "Signal Analytics", "∿"], ["/spectrum", "Frequency Monitor", "▤"], ["/rf", "RF Simulator", "≋"],
   ["/polarization", "Polarization Analysis", "⟲"], ["/crypto", "Encryption Center", "🔒"],
   ["/security", "MITM & Security Monitor", "⛨"], ["/anomaly", "AI Anomaly Detection", "✦"],
@@ -91,7 +93,7 @@ export default function App() {
       <aside className={`${open ? "block" : "hidden"} fixed inset-y-0 z-[1000] w-64 shrink-0 overflow-y-auto border-r border-slate-800 bg-slate-950 md:static md:block`}>
         <div className="flex items-center gap-2 px-4 py-4">
           <img src="/shield.svg" className="h-7 w-7" alt="" />
-          <div><div className="font-bold tracking-wider text-slate-50">CELLGUARD</div><div className="text-[10px] text-slate-500">v2.3.2 · research platform</div></div>
+          <div><div className="font-bold tracking-wider text-slate-50">CELLGUARD</div><div className="text-[10px] text-slate-500">v2.4.0 · research platform</div></div>
         </div>
         <nav className="space-y-0.5 px-2 pb-4">
           {NAV.filter(([, , , adminOnly]) => !adminOnly || can("admin")).map(([to, label, icon], i) => (
@@ -133,6 +135,8 @@ export default function App() {
             <Route path="/admin" element={<Admin />} />
             <Route path="/live" element={<LiveMonitor />} />
             <Route path="/activity" element={<UserActivity />} />
+            <Route path="/field" element={<FieldValidation />} />
+            <Route path="/baselines" element={<NetworkBaselines />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>

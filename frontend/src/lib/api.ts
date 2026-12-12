@@ -51,6 +51,7 @@ export const api = {
   patch: <T,>(p: string, b: unknown) => request<T>("PATCH", p, b),
   put: <T,>(p: string, b: unknown) => request<T>("PUT", p, b),
   upload: <T,>(p: string, f: FormData) => request<T>("POST", p, undefined, f),
+  del: <T,>(p: string) => request<T>("DELETE", p),
 };
 
 export async function download(path: string, filename: string) {
