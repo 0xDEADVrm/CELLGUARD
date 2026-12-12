@@ -8,7 +8,19 @@ CELLGUARD v2 has four parts:
 * a React single-page application;
 * PostgreSQL/PostGIS (or SQLite for zero-configuration local runs), shared by both backends.
 
-The engine is a modular monolith whose domain packages are independent and individually tested. See
+The engine is a modular monolith whose domain packages are independent and individually tested.
+
+**v2.4 additions (same architecture):** `app/core/migrations.py` (versioned additive migrations run after
+`create_all`); `app/live/pipeline.py` (validation, idempotency, raw-record preservation, batch and heartbeat
+statistics); `app/live/explain.py` and `app/live/baselines.py` (structured alert explanations, per-network and
+per-cell baselines); `app/live/sessions.py` and `app/api/field.py` (field sessions, quality reports, signed exports,
+map layers). The phone agent gained a local SQLite store-and-forward queue. Live data flow:
+
+```
+phone (Termux:API) → agent queue (SQLite, seq + event_id) → gateway (device-token rate limit) → engine ingest
+  → raw record (SHA-256) + validated observation (provenance) | rejected record (reason)
+  → live rules (+ baselines) → alerts with explanation → Alert Center / Field Validation / signed export → forensics
+``` See
 [GATEWAY.md](GATEWAY.md) for the split of responsibilities and the cross-language contracts.
 
 Three data environments are kept strictly apart and labelled everywhere:

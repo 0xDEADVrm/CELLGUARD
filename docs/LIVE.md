@@ -71,13 +71,27 @@ cell (30 min) or per device and band (10 min).
 
 | Rule | Condition | Severity / confidence |
 |---|---|---|
-| `unknown_cell` | serving cell absent from the reference list for its PLMN (only when such a list is loaded) | medium / low |
+| `unknown_cell` | serving cell absent from the reference list for its PLMN (only when such a list is loaded). Absence alone is never treated as malicious | **low** / low (v2.4; was medium) |
 | `identity_conflict` | global cell ID matches the reference but PCI, ARFCN or TAC differ | medium / medium |
 | `rat_downgrade` | registered on 2G within 10 min of a 4G/5G registration | medium / low |
 | `rsrp_jump` | serving-cell RSRP deviates more than 4 robust σ **and** more than 15 dB from the device's own history (≥ 20 reports) | low / low |
 | `combined` | ≥ 2 of the above on one cell, or unknown cell with RSRP > −75 dBm | high / medium |
+| `cell_identity_change` *(v2.4)* | serving cell changes to a cell this device never used, same RAT, phone moved < 30 m within 120 s | low / low |
+| `pci_conflict` *(v2.4)* | same PCI + ARFCN reported for a different cell identity within 2 km in 7 days | medium / low |
+| `abnormal_rsrq` *(v2.4)* | RSRQ more than 4 robust σ and 6 dB from the cell's baseline (≥ 30 samples) while RSRP is normal | low / low |
+| `location_signal_inconsistency` *(v2.4)* | the same cell received with RSRP > −100 dBm at places more than 15 km apart within 24 h | medium / low |
+| `cell_flapping` *(v2.4)* | ≥ 6 serving-cell changes in 5 minutes | low / low |
+| `suspicious_neighbour` *(v2.4)* | a neighbour PCI never seen on that channel by this device (≥ 50 neighbour reports of history) at > −70 dBm | low / low |
+| `reporting_rate_anomaly` *(v2.4)* | more than 3 × the expected serving reports in 10 minutes | low / medium |
+| `sensor_integrity` *(v2.4)* | sequence gaps (records created by the agent but never received) or a phone clock offset > 30 s | low / medium (gaps), high (clock) |
 | `spectrum_rise` | 1 MHz sub-band power exceeds the sensor's baseline (median of ≤ 30 sweeps, ≥ 10 needed) by more than max(10 dB, 5·1.4826·MAD) | medium / medium |
 | `source_localization` | ≥ 3 fixed SDRs see a rise in the same sub-band within ±90 s (≥ 6 dB) → RSS maximum-likelihood fit | medium / low–medium |
+
+Since v2.4 every live alert has a structured **explanation** (Alert Center → *Why this alert?*): evidence references
+(observation ids and the SHA-256 of the raw records), supporting measurements, the baseline used, rules triggered,
+known limitations and verification steps. The confidence value is a **heuristic rule score**, not a probability.
+Replayed recordings never feed these rules' history; their alerts are titled `[REPLAY]`. Rule catalogue:
+`GET /api/field/rules`.
 
 **Measurement notes**
 * **Handset accuracy (3GPP TS 36.133 §9.1).** RSRP is accurate to ±6 dB and RSRQ to ±2.5 dB, so σ = 3 dB and

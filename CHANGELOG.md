@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.4.0 — 2026-12-12
+
+Field-testing upgrade for real Android phones. Upgrades v2.3.2 in place: same architecture, same data (additive
+migrations), all existing tests unchanged. Details: `docs/V24_IMPLEMENTATION_REPORT.md`; audit: `docs/V24_AUDIT.md`.
+
+### Added
+* **Schema migrations** (`app/core/migrations.py`): versioned, checksummed, additive, SQLite + PostgreSQL;
+  `python -m app.setup --migrate` / `--migration-status`; run automatically at engine start.
+* **Phone agent 2.4** (Python 3.11+): persistent store-and-forward queue (nothing is dropped during outages or
+  restarts), per-device sequence numbers and event ids, exponential backoff with full jitter, `Retry-After` on 429,
+  refused-record isolation, storage limit that pauses collection instead of deleting, heartbeats with diagnostics,
+  clock-offset warning, RAT/cell transition tracking, graceful SIGTERM flush, `doctor` and `queue` commands,
+  token-file permission check. Replays are labelled REPLAY.
+* **Ingest pipeline**: schema v2 batches, idempotency (duplicates acknowledged, stored once), per-record validation
+  with a rejected-record store, raw records preserved with SHA-256, identity keys rejected, provenance (measurement
+  and location source, fix age, validation warnings, ingest latency), batch statistics, `POST /api/live/ingest/heartbeat`,
+  `GET /api/live/pipeline`, `GET /api/live/rejected`.
+* **8 new explainable live rules** (13 in total): cell identity change, PCI conflict, abnormal RSRQ against the cell
+  baseline, location–signal inconsistency, cell flapping, suspicious neighbour, reporting-rate anomaly, sensor
+  integrity. Every live alert carries a structured explanation (evidence with raw-record hashes, measurements,
+  baseline, rules triggered, limitations, verification steps, heuristic score — not a probability).
+* **Network baselines** per network+RAT and per cell from your own data (DERIVED, not operator-calibrated), with
+  review/freeze. New page **Network Baselines**.
+* **Field Validation** page: sensor health, field-test sessions, quality report, signed JSONL + CSV export with
+  manifest, verification (also offline with `scripts/verify_bundle.py`), send to a forensic case.
+* **Map layers**: phone positions and GPS accuracy, movement paths (investigator+), RSRP heatmap, live-estimated
+  cells with precision, reference clusters, SDR sensors, localization ellipses, alert overlay, legend.
+* **Explainable AI**: "Why this alert?" in the Alert Center, model versions, reproducible evaluation report,
+  score history, feature importance of past alerts, analyst-reviewed false-positive rate per rule.
+* Live serving-cell history with baseline band in Signal Analytics; delivery pipeline and provenance column in Live
+  Monitor; linked field sessions in Digital Forensics.
+* Gateway: per-device-token ingest rate limit (`CELLGUARD_INGEST_RATE_LIMIT_PER_MINUTE`, default 120).
+* `scripts/field_e2e.py`: real agent process with fake Termux through a simulated network outage (14 checks).
+* `scripts/install_linux.sh` (Kali/Debian/Ubuntu, fresh install or upgrade) and `tools/agent/install_termux.sh`.
+* Docs: `docs/ANDROID_FIELD_GUIDE.md` (Samsung + Kali), `docs/FIELD_VALIDATION.md`, `docs/MIGRATIONS.md`
+  (upgrade and rollback), `docs/V24_AUDIT.md`, `docs/V24_IMPLEMENTATION_REPORT.md`.
+
+### Changed
+* `unknown_cell` is LOW severity: absence from a reference list alone is never treated as malicious.
+* Replayed recordings are stored as DERIVED with `measurement_source=replay`, excluded from baselines and live rules'
+  history, and their alerts are titled `[REPLAY]`.
+* Evidence created from a live alert now includes the raw records and observations behind it.
+
+### Fixed
+* A retried batch was stored twice; one invalid record made the whole batch fail; the agent dropped data after
+  5 failed retries (all found in the audit).
+* The agent README claimed Python 3.9+; the agent needs 3.11+.
+
+### Verified
+* `pytest` 120 passed on SQLite and on PostgreSQL 16 + PostGIS; gateway 34 passed (272 assertions);
+  `validate_accuracy` 33/33; `live_check` 22/22, `cross_verify` 21/21 and `field_e2e` 14/14 on both databases;
+  Playwright 20/20 pages; upgrade of a real v2.3.2 database keeps every row.
+* Not verified here: a real Samsung phone, RTL-SDR hardware, Docker, live OpenCelliD.
+
 ## 2.3.2 — 2026-12-11
 
 ### Added

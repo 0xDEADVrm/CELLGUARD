@@ -1,16 +1,18 @@
 # CELLGUARD — Intelligent Cellular Network Security, Signal Intelligence & Digital Forensics Platform
 
-**Project report, version 2.3.2 (11 December 2026)**
+**Project report, version 2.4.0 (12 December 2026)**
 
 | Companion document | Content |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | architecture, technology, DFDs, folder structure, phase mapping |
 | [LIVE.md](LIVE.md) | v2.1: fresh live installation, receive-only sensors and agent, live rules, user-activity monitoring |
 | [PHONE_AND_TOWERS.md](PHONE_AND_TOWERS.md) | v2.3: connecting a real Android phone (GPS + cell info), importing towers, sample walk |
+| [ANDROID_FIELD_GUIDE.md](ANDROID_FIELD_GUIDE.md) / [FIELD_VALIDATION.md](FIELD_VALIDATION.md) | v2.4: Samsung + Kali field setup; data-quality metrics, field sessions, signed export |
+| [V24_IMPLEMENTATION_REPORT.md](V24_IMPLEMENTATION_REPORT.md) | v2.4: requirement-by-requirement implementation, test results, acceptance criteria |
 | [GATEWAY.md](GATEWAY.md) | Laravel gateway: responsibilities, request flow, cross-language contracts, operations |
 | [MODULES.md](MODULES.md) | science, algorithms, inputs, assumptions, validation and limitations of all modules, incl. source localization |
 | [DATABASE.md](DATABASE.md) | schema and ER diagram (generated from code) |
-| [API.md](API.md) | 100 REST operations (93 engine + 7 gateway-only) with minimum role and serving component (generated from code) |
+| [API.md](API.md) | 117 REST operations with minimum role and serving component (generated from code) |
 | [SECURITY.md](SECURITY.md) | threat model, controls, RBAC, hardening checklist |
 | [TESTING_AND_ACCURACY.md](TESTING_AND_ACCURACY.md) | test methodology and every measured accuracy figure |
 | [LEGAL_AND_ETHICS.md](LEGAL_AND_ETHICS.md) | Indian legal framework, items needing professional verification |
@@ -374,10 +376,40 @@ that need professional verification before any real-world use.
 * Gateway: move PDF rendering and bundle signing to PHP (libsodium is already in use) to reduce engine coupling;
   Redis-backed rate limiting; OIDC in Laravel.
 
+## 17a. Version 2.4: field testing with real phones
+
+Version 2.4 turns the live mode into a field-testing platform for an authorized Android phone, without changing the
+architecture. Its parts and the reasons for them:
+
+* **Reliable collection.** The phone agent writes every capture to a local SQLite queue and deletes it only when the
+  server acknowledges its event id. Retries use exponential backoff with full jitter, so many phones coming back
+  online do not retry in lock-step. A storage limit pauses collection rather than deleting data. A real-process test
+  with a 25 s network outage stored every capture exactly once, with contiguous sequence numbers.
+* **Traceable ingestion.** Each record keeps its raw JSON and SHA-256 next to the validated observation, together with
+  its provenance: sequence number, event and server time, measurement and location source, fix age, validation
+  warnings and ingest latency. Invalid records are rejected one by one and kept with a reason; duplicates are
+  acknowledged and not stored twice. Identity fields (IMSI, IMEI, MSISDN, ICCID, SUPI/SUCI, TMSI…) are refused.
+* **Explainable hybrid detection.** Eight new rules (13 in total) look at identity changes, PCI conflicts, RSRQ
+  against a per-cell robust baseline (median and MAD), location–signal consistency, flapping, suspicious neighbours,
+  reporting rate and sensor integrity. Every alert carries a structured explanation with evidence hashes,
+  measurements, baseline, limitations and verification steps. Confidence values are heuristic rule scores or ML
+  ranking scores, never probabilities. An unknown cell alone is LOW severity.
+* **Baselines** per network+RAT and per cell are DERIVED from the user's own data and can be reviewed and frozen;
+  they are not calibrated against an operator.
+* **Field validation.** Named sessions produce a data-quality report (completeness, cellular-API and GPS
+  availability, missing fields, gaps, latency, agent health, stationary vs moving) and a signed JSONL + CSV export
+  that can be verified on the server or offline.
+* **Schema migrations** are additive and checksummed, so existing installations keep their data.
+
+Validation status: all v2.3.2 tests pass unchanged; 120 engine tests pass on SQLite and PostgreSQL; the gateway,
+interoperability, live-install and new field-pipeline checks pass on both databases. These are software validations
+with synthetic or fake-Termux data. No genuine field results are reported here, because no phone was reachable from
+the build environment; the protocol in FIELD_VALIDATION.md is how to produce them.
+
 ## 18. Conclusion
 
 CELLGUARD delivers all ten specified modules in one platform. Version 2 adds reverse signal tracing of anomalous
-transmitters and a Laravel gateway. The platform is runnable, tested and documented, and
+transmitters and a Laravel gateway; version 2.4 adds reliable, explainable field testing with real phones. The platform is runnable, tested and documented, and
 it keeps accuracy honest: each estimator is validated against known truth with published tolerances, each detector
 is evaluated on held-out data with confidence intervals, and every result is labelled with its data status. The
 platform is safe by construction, with no transmit, intercept or subscriber-data paths. It provides a sound base for

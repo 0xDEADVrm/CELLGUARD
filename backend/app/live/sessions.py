@@ -126,7 +126,7 @@ def quality_report(db: Session, s: FieldSession) -> dict:
     interval = (s.config or {}).get("interval_s") or (dev.diagnostics or {}).get("interval_s") if dev else None
     gaps = LP.data_gaps(captures, interval)
     dur = (b - a).total_seconds()
-    expected = dur / interval if interval else None
+    expected = dur / interval + 1 if interval else None  # n captures span n-1 intervals
     alerts = db.query(Alert).filter(Alert.detector.like("live:%"), Alert.observation_start >= a,
                                     Alert.observation_start <= b).all()
     alerts = [x for x in alerts if (x.telemetry or {}).get("device_id") == s.device_id]

@@ -1,4 +1,4 @@
-# CELLGUARD v2.3.2 — Startup Guide
+# CELLGUARD v2.4.0 — Startup Guide
 
 This guide takes you from a fresh computer to a running CELLGUARD dashboard, step by step. You can set it up in two
 ways:
@@ -31,6 +31,14 @@ cd cellguard
 
 Without Git: on the GitHub repository page click **Code → Download ZIP**, unzip it and open the `cellguard`
 folder (it may be named `cellguard-main`).
+
+> **On Kali, Debian or Ubuntu** you can let `./scripts/install_linux.sh` install every dependency and build the
+> dashboard (it asks before using `apt`), then continue at §2.2 with `python -m app.setup`.
+>
+> **Already running v2.3.x?** Do not run `app.setup` again. Stop both services, back up `backend/data/`, run
+> `git pull`, then `./scripts/install_linux.sh` (or reinstall dependencies by hand and run
+> `python -m app.setup --migrate` in `backend/`). Your users, sensors, observations, alerts and cases are kept.
+> Details and rollback: [docs/MIGRATIONS.md](docs/MIGRATIONS.md).
 
 ---
 
@@ -173,12 +181,14 @@ automatically.
    (an SDR also needs its surveyed latitude and longitude). Copy the **device token**: it is shown only once.
 2. **On the sensor:** copy `tools/agent/cellguard_agent.py` there and run it:
    * **Android phone:** install Termux and the Termux:API app (both from F-Droid), run
-     `pkg install python termux-api`, give Termux:API the **precise location** and **phone** permissions, then
-     `export CELLGUARD_DEVICE_TOKEN=cgd_…` and
-     `python cellguard_agent.py --server https://your-server phone --interval 15 --location gps`.
-     The full walkthrough, including how to reach the computer from the phone over Wi-Fi, is in
-     [docs/PHONE_AND_TOWERS.md](docs/PHONE_AND_TOWERS.md).
-   * **PC with an RTL-SDR:** install `rtl-sdr`, then run
+     `pkg install python termux-api`, give Termux:API the **precise location** and **phone** permissions, store
+     the token with `echo 'cgd_…' > ~/.cellguard_token && chmod 600 ~/.cellguard_token`, check everything with
+     `python cellguard_agent.py --server https://your-server --token-file ~/.cellguard_token doctor`, then start
+     `python cellguard_agent.py --server https://your-server --token-file ~/.cellguard_token phone --interval 15`.
+     Every capture is kept in a queue on the phone until the server confirms it, so Wi-Fi drops lose nothing.
+     The full Samsung + Kali walkthrough (permissions, battery settings, firewall, Wi-Fi access) is in
+     [docs/ANDROID_FIELD_GUIDE.md](docs/ANDROID_FIELD_GUIDE.md).
+   * **PC with an RTL-SDR** (optional; not needed for phone-only field tests): install `rtl-sdr`, then run
      `python cellguard_agent.py --server https://your-server rtl-power -f 925M:960M:10k -i 10 -g 30`.
 
    Within seconds the sensor shows as online in **Live Monitor**.
@@ -191,7 +201,9 @@ automatically.
    To try everything without a phone, import `samples/reference_towers_test_plmn_001-01.csv` and replay
    `tools/agent/samples/phone_walk_gps.json` (test network 001-01; see `samples/README.md`). The towers then
    appear on the Cellular Tower Map.
-4. **User Activity (admin):** see what each user opened, analysed and downloaded.
+4. **Field Validation:** start a session for the phone, collect, stop it, read the data-quality report and export a
+   signed evidence package. See [docs/FIELD_VALIDATION.md](docs/FIELD_VALIDATION.md).
+5. **User Activity (admin):** see what each user opened, analysed and downloaded.
 
 Details, rules and limits are in [docs/LIVE.md](docs/LIVE.md); phones and tower imports step by step in
 [docs/PHONE_AND_TOWERS.md](docs/PHONE_AND_TOWERS.md).
@@ -269,13 +281,13 @@ docker compose down -v                # stop AND delete all data
 ## 5. Check that everything works
 
 ```bash
-# Python engine tests (96)
+# Python engine tests (120)
 cd backend && python -m pytest -q
 
 # Scientific accuracy suite (33 checks, ~40 s)
 python -m scripts.validate_accuracy
 
-# Laravel gateway tests (30)
+# Laravel gateway tests (34)
 cd ../gateway && php artisan test
 
 # Live gateway ↔ engine check (engine and gateway must be running; adds one temporary account, then disables it)
@@ -283,11 +295,16 @@ cd ../backend && python -m scripts.cross_verify --admin-password 'your-admin-pas
 
 # Check of a FRESH LIVE install (22 checks; creates three test users and five test sensors!)
 python -m scripts.live_check --admin-password 'your-admin-password'
+
+# Field pipeline with a real agent process, fake Termux and a 25 s network outage (14 checks, ~2 min)
+python -m scripts.field_e2e --admin-password 'your-admin-password'
 ```
 
-Expected: `96 passed`, `33/33 checks passed`, `30 passed`, `21/21 interoperability checks passed`,
-`22/22 live-installation checks passed`. Run `live_check` only on a throw-away live install, because it adds test
-accounts and sensors.
+Expected: `120 passed`, `33/33 checks passed`, `34 passed`, `21/21 interoperability checks passed`,
+`22/22 live-installation checks passed`, `14/14 field-pipeline checks passed`. Run `live_check` and `field_e2e` only
+on a throw-away live install, because they add test accounts, sensors and data. They use synthetic data: they
+validate the software, not your phone (for that, see `docs/FIELD_VALIDATION.md`). Running the three checks back to
+back can hit the login limit (10 per minute); wait a minute between them.
 
 ---
 
@@ -308,6 +325,9 @@ accounts and sensors.
 | `could not find driver` | PHP SQLite/PostgreSQL extension missing | enable `pdo_sqlite` (or `pdo_pgsql`) in `php.ini` |
 | Port already in use | another program on 8000/8080/5173 | stop it, or change the port (also update `CELLGUARD_ENGINE_URL` / `CELLGUARD_API`) |
 | Map shows markers but a grey background | no internet access to OpenStreetMap tiles | normal offline; markers and overlays still work |
+| Agent prints `delivery failed (…); N queued` | the phone cannot reach the gateway | nothing is lost; check `HOST=0.0.0.0`, the firewall and the Wi-Fi (see `docs/ANDROID_FIELD_GUIDE.md` §7); the queue drains when the link returns |
+| Agent HTTP 429 | more than 120 ingest requests per minute from one sensor | the agent waits and keeps its queue; raise `CELLGUARD_INGEST_RATE_LIMIT_PER_MINUTE` in `gateway/.env` if needed |
+| Engine stops with *migration … checksum mismatch* | the code of an applied migration was changed | restore the original release; never edit an applied migration (`docs/MIGRATIONS.md`) |
 | Want a fresh start | — | stop everything; delete `backend/data/cellguard.db`, `backend/data/evidence/` and `backend/data/reports/`; run `python -m app.setup` again (Docker: `docker compose down -v`) |
 
 ---
@@ -318,6 +338,9 @@ accounts and sensors.
 |---|---|
 | `README.md` | overview and measured accuracy |
 | `docs/CELLGUARD_Project_Report.pdf` | the full 60-page project report |
+| `docs/ANDROID_FIELD_GUIDE.md` | Samsung phone + Kali laptop field setup |
+| `docs/FIELD_VALIDATION.md` | data-quality metrics, sessions, export and a field protocol |
+| `docs/MIGRATIONS.md` | upgrade from v2.3.x and rollback |
 | `docs/GATEWAY.md` | how Laravel and Python work together |
 | `docs/MODULES.md` | the science behind every module, including source localization |
 | `docs/SECURITY.md` | hardening checklist before any real deployment |

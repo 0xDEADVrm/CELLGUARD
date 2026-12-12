@@ -306,8 +306,7 @@ def ingest(db: Session, dev: LiveDevice, records: list[dict], batch_id: str | No
         raw_row = LP.store_raw(db, dev, raw, batch_id, eid)
         forb = LP.find_forbidden(raw)
         if forb:
-            _reject(raw_row, eid, "subscriber identifier key(s) never accepted: " + ", ".join(forb[:5]) +
-                    " (values were redacted before storage)")
+            _reject(raw_row, eid, "subscriber identifier field(s) refused, values redacted: " + ", ".join(forb[:5]))
             continue
         try:
             o = normalise(raw)

@@ -16,6 +16,9 @@ Android phone ── Termux + Termux:API ── cellguard_agent.py ──HTTPS +
  (modem cell info + GPS)                                                               (Live Monitor, map, alerts)
 ```
 
+> **v2.4:** for a Samsung phone with a Kali laptop, the complete field guide (permissions, battery settings, `doctor`,
+> field-test sessions) is [ANDROID_FIELD_GUIDE.md](ANDROID_FIELD_GUIDE.md). This page stays the short version.
+
 ---
 
 ## 1. Connect a real Android phone
@@ -100,21 +103,31 @@ in B; this works from anywhere, not just at home.
 
 ### 1.6 Start sending
 
+First let the agent check everything (Termux:API, cell info, GPS, battery, token, server, clock):
+
+```bash
+python ~/cellguard_agent.py --server http://192.168.1.20:8080 --allow-http --token-file ~/.cellguard_token doctor
+```
+
+Then:
+
 ```bash
 termux-wake-lock          # keep the CPU awake while the screen is off
 python ~/cellguard_agent.py --server http://192.168.1.20:8080 --allow-http --token-file ~/.cellguard_token \
     phone --interval 15 --location gps --save ~/walk.jsonl
 ```
 
-Each line printed shows what was sent, for example:
-`09:41:15Z sent 4 cells at 12.97160,77.59460 ±6.0 m (gps): accepted 4 indicators []`.
+Each capture prints one line, for example `09:41:15Z queued 4 cells at 12.97160,77.59460 ±6 m (gps) …`. Captures
+go to a queue on the phone (`~/.cellguard/queue.db`) and are deleted only after the server confirms them, so if the
+laptop is off or the Wi-Fi drops, nothing is lost: the agent prints `delivery failed …; N queued` and sends the
+backlog when the link returns. `python ~/cellguard_agent.py queue` shows what is waiting.
 If it says **NO LOCATION**, fix the location permission or step outside. Cells reported without a position are
 still stored, but they cannot be placed on the map.
 
 Also:
 * Exempt **Termux** and **Termux:API** from battery optimisation (Settings → Battery), or Android may stop them.
 * `--save ~/walk.jsonl` keeps a copy of every capture. You can later replay it into any CELLGUARD server with
-  `cellguard_agent.py … replay walk.jsonl`.
+  `cellguard_agent.py … replay walk.jsonl`; replayed data is labelled REPLAY and never counted as live.
 * 15 s is a good interval. Android caches cell information and refreshes it only every few seconds, so polling
   faster mostly repeats values.
 

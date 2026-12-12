@@ -85,12 +85,12 @@ function ReportView({ r }: { r: Report }) {
           <p className="text-xs text-slate-500">{r.missing_note}</p>
         </Card>
         <Card title="Stationary vs moving (from GPS speed)">
-          <table className="tbl"><thead><tr><th /><th>Reports</th><th>RSRP median</th><th>RSRP spread (MAD)</th><th>Cell changes</th><th>Cells</th></tr></thead>
-            <tbody>{(["stationary", "moving"] as const).map((k) => <tr key={k}><td>{k}</td><td>{mv[k].reports}</td><td>{mv[k].rsrp_dbm ? `${mv[k].rsrp_dbm!.median} dBm` : "—"}</td><td>{mv[k].rsrp_dbm ? `${mv[k].rsrp_dbm!.mad} dB` : "—"}</td><td>{mv[k].serving_cell_changes}</td><td>{mv[k].distinct_cells}</td></tr>)}</tbody></table>
+          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th /><th>Reports</th><th>RSRP median</th><th>RSRP spread (MAD)</th><th>Cell changes</th><th>Cells</th></tr></thead>
+            <tbody>{(["stationary", "moving"] as const).map((k) => <tr key={k}><td>{k}</td><td>{mv[k].reports}</td><td>{mv[k].rsrp_dbm ? `${mv[k].rsrp_dbm!.median} dBm` : "—"}</td><td>{mv[k].rsrp_dbm ? `${mv[k].rsrp_dbm!.mad} dB` : "—"}</td><td>{mv[k].serving_cell_changes}</td><td>{mv[k].distinct_cells}</td></tr>)}</tbody></table></div>
           <p className="mt-1 text-xs text-slate-500">{mv.located_points_used} GPS points (≤ 50 m accuracy) · {(mv.distance_m / 1000).toFixed(2)} km travelled. {mv.note}</p>
         </Card>
       </div>
-      <div className="grid gap-3 xl:grid-cols-3">
+      <div className="grid gap-3 2xl:grid-cols-3">
         <Card title="Delivery & agent"><KV rows={[
           ["Latency p50 / p95", r.delivery.latency_ms.n ? `${fmt.num((r.delivery.latency_ms.p50 ?? 0) / 1000, 1)} / ${fmt.num((r.delivery.latency_ms.p95 ?? 0) / 1000, 1)} s` : "—"],
           ["Batches", r.delivery.batches], ["Heartbeats", r.agent.heartbeats], ["Uptime (max)", dur(r.agent.uptime_s_max)],
@@ -160,6 +160,7 @@ export default function FieldValidation() {
           : <p className="text-sm text-slate-500">No sensors yet. Register one in Live Monitor and run <span className="mono">cellguard_agent.py doctor</span> on it first.</p>}
         <p className="mt-2 text-xs text-slate-500">Heartbeat values (queue, battery, cell-info and GPS status, clock offset) are reported by agent v2.4 every few captures. Latency is observation time on the phone → receipt at the server, so it includes time spent queued while offline. Replayed records are excluded from latency and gaps.</p>
       </Card>
+      {can("analyst") && <RejectedRecords names={Object.fromEntries((pipe?.devices ?? []).map((d) => [d.device_id, d.device]))} />}
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="space-y-4">
@@ -214,5 +215,24 @@ export default function FieldValidation() {
         </div>
       </div>
     </Page>
+  );
+}
+
+interface Rej { id: number; device_id: number; batch_id: string | null; event_id: string | null; received_at: string; reason: string; raw: unknown; raw_sha256: string | null }
+
+function RejectedRecords({ names }: { names: Record<number, string> }) {
+  const { data, error } = useApi<Rej[]>("/api/live/rejected?limit=100");
+  const [open, setOpen] = useState<number | null>(null);
+  if (!data?.length && !error) return null;
+  return (
+    <Card title={`Rejected records (latest ${data?.length ?? 0})`} className="mt-4">
+      <ErrorBox error={error} />
+      <div className="max-h-72 overflow-auto"><table className="tbl"><thead><tr><th>Received (UTC)</th><th>Sensor</th><th>Event</th><th>Reason</th><th>Raw SHA-256</th><th /></tr></thead>
+        <tbody>{data?.map((r) => <tr key={r.id}><td className="whitespace-nowrap text-xs">{fmt.utc(r.received_at)}</td><td className="text-xs">{names[r.device_id] ?? `#${r.device_id}`}</td>
+          <td className="mono text-[10px]">{r.event_id ?? "—"}</td><td className="text-xs text-amber-300">{r.reason}</td><td className="mono text-[10px]">{r.raw_sha256?.slice(0, 16) ?? "—"}</td>
+          <td><button className="text-xs text-sky-300" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "hide" : "raw"}</button></td></tr>)}</tbody></table></div>
+      {open != null && <div className="mt-2"><JsonView value={data?.find((r) => r.id === open)?.raw} /></div>}
+      <p className="mt-2 text-xs text-slate-500">Rejected records are never stored as observations. Their raw payload is kept (identity fields redacted) with its hash; the agent keeps them in its local "refused" list instead of retrying forever.</p>
+    </Card>
   );
 }

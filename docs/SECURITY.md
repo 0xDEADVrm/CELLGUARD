@@ -80,6 +80,16 @@ Users are told at sign-in that activity is recorded. Set a proportionate `activi
   identifier ranges, physical value ranges and a time window (−7 d … +5 min). Invalid records are rejected and
   counted, never coerced.
 * **Transport:** the agent refuses to send its token over plain HTTP to a non-local host.
+* **v2.4 hardening:**
+  * the gateway rate-limits ingest per device token (`CELLGUARD_INGEST_RATE_LIMIT_PER_MINUTE`, default 120;
+    HTTP 429 with `Retry-After`); the agent backs off and keeps its queue, so throttling delays data but never loses it;
+  * any record containing identity keys (IMSI, IMEI/IMEISV, MSISDN/phone number, ICCID/SIM serial, SUPI/SUCI, TMSI,
+    GUTI, MEID/ESN, SMS, call-log or contact fields) is rejected and stored only in redacted form;
+  * raw payloads are kept as canonical JSON with SHA-256 (separate from derived data) for forensic traceability;
+  * the agent refuses a world-readable token file and keeps its queue in a mode-600 file;
+  * sequence numbers and event ids make loss, replay and duplication visible (Field Validation, `sensor_integrity`);
+  * map layers that show a test device's movement (GPS fixes, paths) are returned only to investigators and admins;
+  * field-session exports are signed with the installation's Ed25519 forensic key and verifiable offline.
 
 ## 4. Configuration & secrets
 

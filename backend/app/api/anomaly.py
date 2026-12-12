@@ -165,8 +165,11 @@ def explain(alert_id: int, db: Session = Depends(get_db), _=Depends(viewer)):
     base = {"alert_id": a.id, "detector": a.detector, "detector_version": a.detector_version, "severity": a.severity,
             "classification": a.classification, "data_status": a.data_status, "disposition": a.disposition,
             "score": a.score, "score_kind": a.score_kind,
-            "score_note": ("Ranking score: higher = more unusual. Not a probability, and not a probability of malicious "
-                           "activity.") if a.score_kind != "calibrated_probability" else "Calibrated probability."}
+            "score_note": {"rule": "Heuristic rule score: higher = stronger evidence for the rule's condition. Not a "
+                                   "probability, and not a probability of malicious activity.",
+                           "calibrated_probability": "Calibrated probability."}.get(
+                a.score_kind, "Ranking score: higher = more unusual. Not a probability, and not a probability of "
+                              "malicious activity.")}
     if isinstance(t.get("explanation"), dict):  # live rules (v2.4)
         return base | {"kind": "live_rule", **t["explanation"], "calibration_status": "not applicable (rule)"}
     if t.get("model_id"):  # ML stream alert

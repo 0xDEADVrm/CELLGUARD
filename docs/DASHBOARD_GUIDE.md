@@ -1,7 +1,7 @@
 # CELLGUARD Dashboard Guide — every page, every option
 
 This guide lists every page in the CELLGUARD dashboard, every button, field and menu on it, and what each one does.
-It matches version 2.3.2.
+It matches version 2.4.0 (20 pages).
 
 **How to read it.** Each page has a short purpose, the role needed, a table of options, what the page shows, and
 tips. "Live" means the page uses data from your registered phones and sensors. "Simulated" means it calculates or
@@ -32,8 +32,11 @@ identities.
 18. [Reports](#16-reports)
 19. [Settings & Admin](#17-settings--admin)
 20. [User Activity](#18-user-activity)
-21. [Data labels used everywhere](#data-labels-used-everywhere)
-22. [Typical workflows](#typical-workflows)
+21. [Field Validation](#19-field-validation-v24)
+22. [Network Baselines](#20-network-baselines-v24)
+23. [What else changed in v2.4](#what-else-changed-in-v24)
+24. [Data labels used everywhere](#data-labels-used-everywhere)
+25. [Typical workflows](#typical-workflows)
 
 ---
 
@@ -531,6 +534,69 @@ only.
 | **details** / **hide** | Shows the full record of one event (request, redacted parameters, file hashes). |
 
 Passwords, tokens, keys and message contents are never stored in the activity log.
+
+## 19. Field Validation (v2.4)
+
+**Purpose:** how complete and timely your real sensor data is, and field-test sessions packaged as verifiable
+evidence. **Role:** viewer to look; analyst to create/stop sessions and verify exports; investigator to export and
+send to a case. Sidebar position 3.
+
+| Option | What it does |
+|---|---|
+| Counters | **Active sensors (24 h)**, **Observations accepted**, **Ingest success rate**, **Duplicates (re-sent)**, **Rejected** (kept with reason), **Missing sequence numbers**. |
+| **Sensor health** table | Per sensor: last seen and last heartbeat, accepted, success %, duplicates, rejected, sequence gaps, latency p50/p95, data gaps (longest), agent queue depth, clock offset, cell info and GPS from the last heartbeat, battery, agent version. |
+| **Rejected records** | Analyst+; appears once the server has refused a record. The records refused, with the reason, event id, raw-payload SHA-256 and a **raw** view (e.g. impossible identifier, timestamp out of range, identity field present). |
+| **New session** form | Name, device, mode (stationary/moving), expected agent interval, test area, authorization, optional start time in the past, notes. One running session per device. |
+| Sessions list | Name, device, start/end, observations, running/stopped, linked case. **Stop**, **Report**, **Export**, **Send to case**. |
+| **Report** | Data-quality report: validation kind, records (live/replayed, serving/neighbour), capture completeness, cellular-API availability, GPS availability and accuracy, stale fixes, missing % per field, delivery, gaps, agent health and interruptions, serving cells and RATs, stationary vs moving comparison, alerts, limitations; raw JSON view. |
+| **Export** | ZIP: `raw.jsonl` (exactly what the phone sent, with SHA-256), `observations.jsonl/.csv`, `rejected.jsonl`, `alerts.jsonl`, `quality_report.json`, signed `manifest.json`, public key, `SHA256SUMS`. |
+| **Verify export** | Upload an export ZIP: every file hash, every raw-record hash and the Ed25519 signature are checked; any change fails. |
+| **Send to case** | Choose a case: the export becomes write-once evidence with chain of custody. |
+
+"Live device measurements" means the data arrived in real time from the registered sensor. CELLGUARD cannot prove
+the sensor ran on real hardware. Sessions with replayed data are marked *not a field validation*. Full method:
+`docs/FIELD_VALIDATION.md`.
+
+---
+
+## 20. Network Baselines (v2.4)
+
+**Purpose:** what your own devices normally measure per network (MCC-MNC + RAT) and per serving cell; rules compare
+new reports with these. **Role:** viewer to look; analyst to recompute, define and freeze; admin to delete.
+
+| Option | What it does |
+|---|---|
+| **Recompute from field data** | Rebuilds all non-frozen baselines from live serving-cell reports (replays excluded). |
+| Scope filter | All, network + RAT, cell. |
+| Baselines table | Scope, key, samples, median RSRP/RSRQ, confidence (by sample count), status: *reviewed* (frozen), *auto*, or *too few samples* (< 30, not used by rules). |
+| Detail card | Samples and devices, period, RSRP/RSRQ/SINR/RSSI median with MAD and 5–95 % range, PCIs, TACs/ARFCNs, sampled area, hour-of-day median RSRP chart. |
+| **Mark reviewed & freeze** / **Unfreeze** | Freezing keeps the statistics fixed for the rules (e.g. after checking they come from normal conditions). |
+| **Define a baseline** | Compute one baseline now for a given cell or network + RAT. |
+| **Delete baseline** | Admin only. |
+
+Baselines are labelled DERIVED: they describe your phones' history and are not calibrated against the operator.
+
+---
+
+## What else changed in v2.4
+
+* **Live Monitor:** a *Delivery pipeline (24 h)* table (accepted, duplicates, rejected, success, sequence gaps, latency,
+  agent queue, clock offset, GPS/cell-API, agent version), and a **Provenance** column in the cell-report table:
+  *live* or *REPLAY*, location source and fix age, RAT/cell transition, validation warnings (⚠ n, hover for details),
+  sequence number. The token box now shows the `doctor` command and token-file setup.
+* **Cellular Tower Map:** a **Field layers** card with time window and checkboxes: reference towers, live-estimated
+  cells (dashed circle = precision), phone positions, GPS fixes with accuracy circles, movement paths (investigator+),
+  RSRP heatmap, SDR sensors, localization ellipses (red live, violet simulated), alert overlay; legend explaining what
+  is measured, estimated or simulated.
+* **Signal Analytics:** *Live serving-cell history* — pick a cell your phones used, RSRP/RSRQ/SINR over time with the
+  baseline median and ±4 robust σ band; replayed points shown separately.
+* **AI Anomaly Detection:** *Model versions* (SHA-256, report, JSON download), *Analyst-reviewed outcomes per
+  detector* (FP rate over reviewed alerts only), *Anomaly-score history and feature importance*.
+* **Alert Center:** **Why this alert?** on each alert: rule or model, explanation, evidence (observation ids, raw-record
+  SHA-256), supporting measurements, baseline, rules triggered, feature contributions (ML), data-quality warnings,
+  why it may be a false positive, limitations and verification steps. Scores are heuristic or ranking scores, never
+  probabilities.
+* **Digital Forensics:** *Linked field sessions* on each case.
 
 ---
 

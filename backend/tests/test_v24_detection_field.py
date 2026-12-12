@@ -115,7 +115,7 @@ def test_false_positive_tracking_from_dispositions(client, admin_h, viewer_h, in
     assert d["reviewed"] >= 1 and d["false_positive_rate_reviewed"] == 1.0
 
 
-def test_field_session_report_export_verify_tamper_and_case(client, admin_h, viewer_h, inv_h):
+def test_field_session_report_export_verify_tamper_and_case(tmp_path, client, admin_h, viewer_h, inv_h):
     did, h = _dev(client, admin_h, "phone-session24")
     s = client.post("/api/field/sessions", headers=inv_h, json={
         "name": "Walk test 1", "device_id": did, "mode": "moving", "test_area": "campus",
@@ -145,6 +145,10 @@ def test_field_session_report_export_verify_tamper_and_case(client, admin_h, vie
     names = set(z.namelist())
     assert {"raw.jsonl", "observations.jsonl", "observations.csv", "manifest.json", "manifest.sig.ed25519.hex",
             "quality_report.json", "SHA256SUMS"} <= names
+    from scripts.verify_bundle import verify as offline_verify  # standalone verifier, no server
+    zp = tmp_path / "session_export.zip"
+    zp.write_bytes(ex.content)
+    assert offline_verify(str(zp))
     raw = [json.loads(x) for x in z.read("raw.jsonl").decode().splitlines()]
     assert len(raw) == 18 and all("event_id" in json.loads(r["payload"]) for r in raw)
     csv_lines = z.read("observations.csv").decode().splitlines()

@@ -12,13 +12,22 @@ erDiagram
     case_record ||--o{ case_note : "case_id"
     network_source ||--o{ cell_site : "source_id"
     case_record ||--o{ evidence_item : "case_id"
+    live_device ||--o{ live_heartbeat : "device_id"
+    live_device ||--o{ live_ingest_batch : "device_id"
+    live_device ||--o{ live_raw_record : "device_id"
     live_device ||--o{ live_spectrum_sweep : "device_id"
     network_source ||--o{ signal_capture : "source_id"
     signal_capture ||--o{ analysis_run : "capture_id"
     cell_site ||--o{ cell : "site_id"
     evidence_item ||--o{ custody_event : "evidence_id"
+    case_record ||--o{ field_session : "case_id"
+    live_device ||--o{ field_session : "device_id"
+    evidence_item ||--o{ field_session : "evidence_id"
+    live_raw_record ||--o{ live_rejected_record : "raw_record_id"
+    live_device ||--o{ live_rejected_record : "device_id"
     live_device ||--o{ live_cell_observation : "device_id"
     cell ||--o{ live_cell_observation : "matched_cell_id"
+    live_raw_record ||--o{ live_cell_observation : "raw_record_id"
     cell ||--o{ measurement : "cell_id"
     network_source ||--o{ measurement : "source_id"
 ```
@@ -135,8 +144,14 @@ A registered receive-only sensor: the operator's own phone (modem cell-info + lo
 | `last_seen_at` | DATETIME | yes |  |
 | `last_ip` | VARCHAR(64) | yes |  |
 | `records_received` | INTEGER | no | default `0` |
+| `last_heartbeat_at` | DATETIME | yes |  |
+| `agent_version` | VARCHAR(32) | yes |  |
+| `diagnostics` | JSON | yes |  |
+| `clock_offset_s` | FLOAT | yes |  |
+| `last_seq` | BIGINT | yes |  |
+| `token_expires_at` | DATETIME | yes |  |
 
-Unique constraints: (name); (token_sha256)
+Unique constraints: (token_sha256); (name)
 
 ## `localization_run`
 
@@ -175,6 +190,32 @@ One source-localization ("reverse signal tracing") run: inputs, measurements, es
 | `trained_at` | DATETIME | no |  |
 | `is_active` | BOOLEAN | no | default `True` |
 
+## `network_baseline`
+
+Statistics of the user's own field observations for one scope (PLMN+RAT or one cell). Derived from field data, never operator-calibrated; frozen baselines are not recomputed.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `scope` | VARCHAR(16) | no |  |
+| `key` | VARCHAR(96) | no |  |
+| `mcc` | VARCHAR(3) | yes |  |
+| `mnc` | VARCHAR(3) | yes |  |
+| `rat` | VARCHAR(4) | yes |  |
+| `cell_identity` | BIGINT | yes |  |
+| `stats` | JSON | no |  |
+| `samples` | INTEGER | no | default `0` |
+| `first_seen` | DATETIME | yes |  |
+| `last_seen` | DATETIME | yes |  |
+| `confidence` | VARCHAR(16) | no | default `low` |
+| `frozen` | BOOLEAN | no | default `False` |
+| `reviewed_by` | VARCHAR(64) | yes |  |
+| `reviewed_at` | DATETIME | yes |  |
+| `notes` | TEXT | no | default `` |
+| `computed_at` | DATETIME | no |  |
+
+Unique constraints: (scope, key)
+
 ## `network_source`
 
 | Column | Type | Null | Key / default |
@@ -189,6 +230,17 @@ One source-localization ("reverse signal tracing") run: inputs, measurements, es
 | `notes` | TEXT | no | default `` |
 
 Unique constraints: (name)
+
+## `schema_migration`
+
+Applied schema migrations (app/core/migrations.py). Additive only; see docs/MIGRATIONS.md.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `version` | VARCHAR(8) | no | PK |
+| `name` | VARCHAR(128) | no |  |
+| `checksum` | VARCHAR(64) | no |  |
+| `applied_at` | DATETIME | no |  |
 
 ## `system_setting`
 
@@ -299,6 +351,58 @@ Last-seen state per user (updated on every authenticated request, including poll
 
 Unique constraints: (evidence_number)
 
+## `live_heartbeat`
+
+Agent heartbeat: queue depth, collection health and clock offset, as reported by the agent.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `device_id` | INTEGER | no | FK → live_device.id, indexed |
+| `received_at` | DATETIME | no | indexed |
+| `sent_at` | DATETIME | yes |  |
+| `clock_offset_s` | FLOAT | yes |  |
+| `queue_depth` | INTEGER | yes |  |
+| `uptime_s` | FLOAT | yes |  |
+| `agent_version` | VARCHAR(32) | yes |  |
+| `status` | JSON | no |  |
+
+## `live_ingest_batch`
+
+One delivery from a sensor (cells, sweeps or heartbeat) with its outcome and timing.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `device_id` | INTEGER | no | FK → live_device.id, indexed |
+| `batch_id` | VARCHAR(64) | yes | indexed |
+| `kind` | VARCHAR(16) | no |  |
+| `schema_version` | INTEGER | no | default `1` |
+| `received_at` | DATETIME | no | indexed |
+| `records` | INTEGER | no | default `0` |
+| `accepted` | INTEGER | no | default `0` |
+| `duplicates` | INTEGER | no | default `0` |
+| `rejected` | INTEGER | no | default `0` |
+| `processing_ms` | FLOAT | yes |  |
+| `max_latency_ms` | FLOAT | yes |  |
+| `seq_first` | BIGINT | yes |  |
+| `seq_last` | BIGINT | yes |  |
+| `seq_gaps` | INTEGER | no | default `0` |
+
+## `live_raw_record`
+
+The record exactly as the sensor sent it (canonical JSON + SHA-256), kept separate from the derived observation so the analysis can be reproduced and the raw evidence verified.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `device_id` | INTEGER | no | FK → live_device.id, indexed |
+| `batch_id` | VARCHAR(64) | yes | indexed |
+| `event_id` | VARCHAR(64) | yes | indexed |
+| `received_at` | DATETIME | no | indexed |
+| `payload` | TEXT | no |  |
+| `sha256` | VARCHAR(64) | no |  |
+
 ## `live_spectrum_sweep`
 
 One receive-only power sweep from an SDR sensor (e.g. rtl_power). Power is uncalibrated relative dB unless the device has a calibration reference.
@@ -394,6 +498,41 @@ Append-only, hash-chained chain-of-custody log (per evidence item).
 | `previous_event_hash` | VARCHAR(64) | no |  |
 | `event_hash` | VARCHAR(64) | no |  |
 
+## `field_session`
+
+A named field test: one authorized device over a time window, with its collection configuration.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `name` | VARCHAR(128) | no |  |
+| `device_id` | INTEGER | no | FK → live_device.id, indexed |
+| `mode` | VARCHAR(16) | no | default `moving` |
+| `test_area` | VARCHAR(255) | no | default `` |
+| `config` | JSON | no |  |
+| `authorization_ref` | VARCHAR(255) | no |  |
+| `notes` | TEXT | no | default `` |
+| `created_by` | VARCHAR(64) | no |  |
+| `started_at` | DATETIME | no |  |
+| `ended_at` | DATETIME | yes |  |
+| `case_id` | INTEGER | yes | FK → case_record.id |
+| `evidence_id` | INTEGER | yes | FK → evidence_item.id |
+| `last_export_sha256` | VARCHAR(64) | yes |  |
+
+## `live_rejected_record`
+
+A record that failed validation. Kept (not discarded) with the reason, for data-quality reporting.
+
+| Column | Type | Null | Key / default |
+|---|---|---|---|
+| `id` | INTEGER | no | PK |
+| `device_id` | INTEGER | no | FK → live_device.id, indexed |
+| `batch_id` | VARCHAR(64) | yes |  |
+| `event_id` | VARCHAR(64) | yes |  |
+| `received_at` | DATETIME | no | indexed |
+| `reason` | VARCHAR(255) | no |  |
+| `raw_record_id` | INTEGER | yes | FK → live_raw_record.id |
+
 ## `live_cell_observation`
 
 One modem cell-info record from a registered phone (serving or neighbour cell). Values are the modem's own reports (MEASURED, uncalibrated handset); missing values stay NULL.
@@ -421,6 +560,20 @@ One modem cell-info record from a registered phone (serving or neighbour cell). 
 | `probe_accuracy_m` | FLOAT | yes |  |
 | `matched_cell_id` | INTEGER | yes | FK → cell.id |
 | `match_source` | VARCHAR(16) | yes |  |
+| `event_id` | VARCHAR(64) | yes | unique |
+| `seq` | BIGINT | yes |  |
+| `schema_version` | INTEGER | yes |  |
+| `batch_id` | VARCHAR(64) | yes | indexed |
+| `measurement_source` | VARCHAR(16) | yes |  |
+| `location_source` | VARCHAR(16) | yes |  |
+| `location_age_s` | FLOAT | yes |  |
+| `validation_status` | VARCHAR(32) | yes |  |
+| `validation_warnings` | JSON | yes |  |
+| `ingest_latency_ms` | FLOAT | yes |  |
+| `raw_record_id` | INTEGER | yes | FK → live_raw_record.id |
+| `transition` | VARCHAR(32) | yes |  |
+
+Unique constraints: (event_id)
 
 ## `measurement`
 

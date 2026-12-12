@@ -387,7 +387,7 @@ class Forwarder:
                 self.rejected += res.get("rejected", 0) or 0
                 if self.failures:
                     self.log(f"delivery restored after {self.failures} failed attempt(s)")
-                self.failures, self.offline_since, self.next_try = 0, None, 0.0
+                self.failures, self.offline_since, self.next_try, self.last_error = 0, None, 0.0, None
                 self.last_success = now_iso()
                 self.last_result = res
         return True

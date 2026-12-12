@@ -63,10 +63,10 @@ def api_md() -> str:
     import re
     rows: dict[str, list[str]] = {}
     native = _gateway_native()
-    from app.api import (admin, alerts, anomaly, auth, crypto, forensics, lab, live, localization, network, reports,
-                         rf, security, signal, spectrum)
+    from app.api import (admin, alerts, anomaly, auth, crypto, field, forensics, lab, live, localization, network,
+                         reports, rf, security, signal, spectrum)
     routes = [r for m in (auth, network, signal, spectrum, rf, crypto, security, anomaly, localization, lab, forensics,
-                          alerts, reports, admin, live) for r in m.router.routes]
+                          alerts, reports, admin, live, field) for r in m.router.routes]
     for r in routes:
         if not isinstance(r, APIRoute) or not r.path.startswith("/api"):
             continue
