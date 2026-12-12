@@ -59,7 +59,7 @@ MIGRATIONS: list[Migration] = [
                 ("measurement_source", "VARCHAR(16)", "VARCHAR(16)"),
                 ("location_source", "VARCHAR(16)", "VARCHAR(16)"),
                 ("location_age_s", "FLOAT", "DOUBLE PRECISION"),
-                ("validation_status", "VARCHAR(16)", "VARCHAR(16)"), ("validation_warnings", "JSON", "JSON"),
+                ("validation_status", "VARCHAR(32)", "VARCHAR(32)"), ("validation_warnings", "JSON", "JSON"),
                 ("ingest_latency_ms", "FLOAT", "DOUBLE PRECISION"),
                 ("raw_record_id", "INTEGER REFERENCES live_raw_record(id)", "INTEGER REFERENCES live_raw_record(id)"),
                 ("transition", "VARCHAR(32)", "VARCHAR(32)"),

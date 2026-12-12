@@ -414,7 +414,7 @@ class LiveCellObservation(Base):
     measurement_source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # live|replay
     location_source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # gps|network|passive|none
     location_age_s: Mapped[float | None] = mapped_column(Float, nullable=True)
-    validation_status: Mapped[str | None] = mapped_column(String(16), nullable=True)  # valid|valid_with_warnings
+    validation_status: Mapped[str | None] = mapped_column(String(32), nullable=True)  # valid|valid_with_warnings
     validation_warnings: Mapped[list | None] = mapped_column(JSON, nullable=True)
     ingest_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     raw_record_id: Mapped[int | None] = mapped_column(ForeignKey("live_raw_record.id"), nullable=True)

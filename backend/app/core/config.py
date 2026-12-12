@@ -37,7 +37,7 @@ class Settings(BaseSettings):
 
     env: str = "dev"  # dev | test | prod
     app_name: str = "CELLGUARD"
-    version: str = "2.3.2"
+    version: str = "2.4.0"
 
     # Database: SQLite for zero-config local runs, PostgreSQL/PostGIS in docker-compose.
     database_url: str = f"sqlite:///{BASE_DIR / 'data' / 'cellguard.db'}"

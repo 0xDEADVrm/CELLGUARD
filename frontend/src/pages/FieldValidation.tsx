@@ -21,7 +21,7 @@ interface Sess { id: number; name: string; device: string; device_id: number; mo
 interface Robust { n: number; median: number; mad: number; min: number; max: number }
 interface MoveSeg { reports: number; rsrp_dbm: Robust | null; rsrq_db: Robust | null; serving_cell_changes: number; distinct_cells: number }
 interface Report {
-  validation_kind: string; session: { name: string; device: string; mode_declared: string; started_at: string; ended_at: string | null; duration_s: number };
+  validation_kind: string; validation_note?: string; session: { name: string; device: string; mode_declared: string; started_at: string; ended_at: string | null; duration_s: number };
   records: { total: number; live: number; replayed: number; serving: number; neighbour: number };
   collection: { captures: number; interval_s: number | null; expected_captures: number | null; capture_completeness: number | null; cellular_api_availability: number | null; cellinfo_ok_in_heartbeats: number | null };
   gps: { availability: number | null; by_source: Record<string, number>; accuracy_m: Robust | null; stale_fixes: number };
@@ -55,7 +55,7 @@ function SensorHealth({ p }: { p: DevPipe }) {
       <td className="text-xs">{p.gaps.gap_count}{p.gaps.longest_gap_s !== null && <div className="text-slate-500">longest {dur(p.gaps.longest_gap_s)}</div>}</td>
       <td className={p.queue_depth ? "text-amber-300" : ""}>{p.queue_depth ?? "—"}{d.storage_full && <div><Pill tone="red">queue full</Pill></div>}</td>
       <td className={p.clock_offset_s !== null && Math.abs(p.clock_offset_s) > 30 ? "text-rose-300" : ""}>{p.clock_offset_s === null ? "—" : `${p.clock_offset_s.toFixed(1)} s`}</td>
-      <td className="text-xs">{d.cellinfo ? `${d.cellinfo.serving} serving / ${d.cellinfo.cells} cells` : "—"}<div className="text-slate-500">{d.location ? (d.location.fix ? `${d.location.provider} ±${d.location.accuracy_m ?? "?"} m` : "no location fix") : ""}</div></td>
+      <td className="whitespace-nowrap text-xs">{d.cellinfo ? `${d.cellinfo.serving} serving / ${d.cellinfo.cells} cells` : "—"}<div className="text-slate-500">{d.location ? (d.location.fix ? `${d.location.provider} ±${d.location.accuracy_m ?? "?"} m` : "no location fix") : ""}</div></td>
       <td className="text-xs">{d.battery?.percentage !== undefined ? `${d.battery.percentage} % ${d.battery.plugged === "UNPLUGGED" ? "" : "⚡"}` : "—"}<div className="text-slate-500">up {dur(p.uptime_s)}</div></td>
       <td className="max-w-48 text-[11px] text-amber-200">{d.offline_since ? `offline since ${fmt.utc(d.offline_since)}. ` : ""}{d.last_error ?? ""}{p.connectivity_interruptions_reported ? ` (${p.connectivity_interruptions_reported} interruptions)` : ""}</td>
     </tr>
@@ -68,7 +68,7 @@ function ReportView({ r }: { r: Report }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Pill tone={r.validation_kind === "genuine field measurements" ? "green" : "amber"}>{r.validation_kind}</Pill>
+        <Pill tone={r.validation_kind === "live device measurements" ? "green" : "amber"}>{r.validation_kind}</Pill>{r.validation_note && <span className="ml-2 text-[11px] text-slate-500">{r.validation_note}</span>}
         <span className="text-xs text-slate-400">{r.session.device} · declared {r.session.mode_declared} · {dur(r.session.duration_s)} · {fmt.utc(r.session.started_at)} → {r.session.ended_at ? fmt.utc(r.session.ended_at) : "running"}</span>
       </div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">

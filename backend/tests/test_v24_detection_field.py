@@ -133,7 +133,7 @@ def test_field_session_report_export_verify_tamper_and_case(client, admin_h, vie
     client.post("/api/live/ingest/heartbeat", headers=h, json={"sent_at": _now(), "queue_depth": 0, "interval_s": 15,
                                                                 "cellinfo": {"serving": 1}, "uptime_s": 900})
     rep = client.get(f"/api/field/sessions/{s['id']}/report", headers=viewer_h).json()
-    assert rep["validation_kind"] == "genuine field measurements" and rep["records"]["serving"] == 18
+    assert rep["validation_kind"] == "live device measurements" and rep["records"]["serving"] == 18
     assert rep["gps"]["availability"] == round(17 / 18, 4) and rep["missing_pct_serving"]["sinr"] == 100.0
     assert rep["delivery"]["seq_gaps"] == 2 and rep["gaps"]["gap_count"] >= 1
     mv = rep["movement"]

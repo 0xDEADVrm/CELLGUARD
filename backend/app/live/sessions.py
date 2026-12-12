@@ -134,8 +134,11 @@ def quality_report(db: Session, s: FieldSession) -> dict:
     return {
         "session": {"id": s.id, "name": s.name, "device": dev.name if dev else None, "mode_declared": s.mode,
                     "started_at": iso(a), "ended_at": iso(s.ended_at), "duration_s": round(dur, 1)},
-        "validation_kind": ("genuine field measurements" if live and not replayed else
+        "validation_kind": ("live device measurements" if live and not replayed else
                             ("contains replayed data — not a field validation" if replayed else "no data")),
+        "validation_note": "Live = sent in real time by the registered sensor's token. CELLGUARD cannot prove the "
+                           "sensor ran on real hardware; that rests on the device's authorization record and on "
+                           "who held the token.",
         "records": {"total": len(obs), "live": len(live), "replayed": replayed, "serving": len(serving),
                     "neighbour": len(live) - len(serving)},
         "collection": {"captures": len(captures), "interval_s": interval,

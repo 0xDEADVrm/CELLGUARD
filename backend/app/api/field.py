@@ -137,7 +137,7 @@ def session_to_case(sid: int, body: ToCase, db: Session = Depends(get_db), user=
         raise HTTPException(409, "case is closed")
     data, meta = FS.build_export(db, s, user.username)
     rep = FS.quality_report(db, s)
-    live = rep["validation_kind"] == "genuine field measurements"
+    live = rep["validation_kind"] == "live device measurements"
     item = EV.acquire(db, c, data, f"field-session-{s.id}.zip", f"Field session #{s.id} '{s.name}' export "
                       f"({rep['records']['total']} records, manifest {meta['manifest_sha256'][:16]}…)",
                       f"CELLGUARD live sensor '{rep['session']['device']}' (authorization: {s.authorization_ref})",
