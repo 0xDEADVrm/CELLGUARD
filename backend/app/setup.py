@@ -107,7 +107,20 @@ def main():
     ap.add_argument("--admin", default="admin", help="username of the first administrator (fresh install)")
     ap.add_argument("--reset-password", metavar="USERNAME",
                     help="set a new password for an existing account (also unlocks and re-enables it)")
+    ap.add_argument("--migrate", action="store_true",
+                    help="upgrade an existing database's schema (additive; existing data is kept) and exit")
+    ap.add_argument("--migration-status", action="store_true", help="show applied schema migrations and exit")
     a = ap.parse_args()
+    if a.migrate or a.migration_status:
+        from app.core import migrations
+        from app.core.db import engine, init_db
+        if a.migrate:
+            init_db()
+            print("schema up to date (existing data kept).")
+        for m in migrations.status(engine):
+            print(f"{m['version']}  {'applied ' + str(m['applied_at']) if m['applied'] else 'PENDING'}"
+                  f"{'' if m['checksum_ok'] in (None, True) else '  CHECKSUM MISMATCH'}  {m['name']}")
+        return
     env_pw = os.environ.get("CELLGUARD_ADMIN_PASSWORD")
     if a.reset_password:
         reset_password(a.reset_password, _password(env_pw, f"New password for '{a.reset_password}'"))

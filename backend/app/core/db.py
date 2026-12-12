@@ -37,7 +37,10 @@ def init_db() -> None:
 
     import app.models  # noqa: F401  (register models)
 
+    from app.core.migrations import migrate
+
     Base.metadata.create_all(engine)
+    migrate(engine)  # additive v2.4+ column changes for databases created by earlier versions
     if engine.dialect.name != "postgresql":
         return
     sql = (Path(__file__).resolve().parents[2] / "scripts" / "postgis_init.sql").read_text()

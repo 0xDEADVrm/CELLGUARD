@@ -372,6 +372,13 @@ class LiveDevice(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     records_received: Mapped[int] = mapped_column(Integer, default=0)
+    # v2.4 (migration 0002): agent health reported by heartbeats
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    agent_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    diagnostics: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    clock_offset_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class LiveCellObservation(Base):
@@ -399,6 +406,19 @@ class LiveCellObservation(Base):
     probe_accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
     matched_cell_id: Mapped[int | None] = mapped_column(ForeignKey("cell.id"), nullable=True)
     match_source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # reference|observed|None
+    # v2.4 provenance (migration 0002). NULL on rows ingested before v2.4.
+    event_id: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    schema_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    batch_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    measurement_source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # live|replay
+    location_source: Mapped[str | None] = mapped_column(String(16), nullable=True)  # gps|network|passive|none
+    location_age_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    validation_status: Mapped[str | None] = mapped_column(String(16), nullable=True)  # valid|valid_with_warnings
+    validation_warnings: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    ingest_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    raw_record_id: Mapped[int | None] = mapped_column(ForeignKey("live_raw_record.id"), nullable=True)
+    transition: Mapped[str | None] = mapped_column(String(32), nullable=True)  # agent-reported rat/cell change
 
 
 class LiveSpectrumSweep(Base):
@@ -417,3 +437,117 @@ class LiveSpectrumSweep(Base):
     peak_hz: Mapped[float] = mapped_column(Float)
     peak_db: Mapped[float] = mapped_column(Float)
     band_power_db: Mapped[dict] = mapped_column(JSON, default=dict)  # sub-band key -> mean power
+
+
+# ------------------------------------------------------------------ v2.4: pipeline, baselines, field sessions
+
+
+class SchemaMigration(Base):
+    """Applied schema migrations (app/core/migrations.py). Additive only; see docs/MIGRATIONS.md."""
+    __tablename__ = "schema_migration"
+    version: Mapped[str] = mapped_column(String(8), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    checksum: Mapped[str] = mapped_column(String(64))
+    applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LiveRawRecord(Base):
+    """The record exactly as the sensor sent it (canonical JSON + SHA-256), kept separate from the derived
+    observation so the analysis can be reproduced and the raw evidence verified."""
+    __tablename__ = "live_raw_record"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("live_device.id"), index=True)
+    batch_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    event_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    payload: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(String(64))
+
+
+class LiveIngestBatch(Base):
+    """One delivery from a sensor (cells, sweeps or heartbeat) with its outcome and timing."""
+    __tablename__ = "live_ingest_batch"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("live_device.id"), index=True)
+    batch_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # cells|sweeps|heartbeat
+    schema_version: Mapped[int] = mapped_column(Integer, default=1)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    records: Mapped[int] = mapped_column(Integer, default=0)
+    accepted: Mapped[int] = mapped_column(Integer, default=0)
+    duplicates: Mapped[int] = mapped_column(Integer, default=0)
+    rejected: Mapped[int] = mapped_column(Integer, default=0)
+    processing_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    max_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    seq_first: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    seq_last: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    seq_gaps: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class LiveRejectedRecord(Base):
+    """A record that failed validation. Kept (not discarded) with the reason, for data-quality reporting."""
+    __tablename__ = "live_rejected_record"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("live_device.id"), index=True)
+    batch_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    event_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    reason: Mapped[str] = mapped_column(String(255))
+    raw_record_id: Mapped[int | None] = mapped_column(ForeignKey("live_raw_record.id"), nullable=True)
+
+
+class LiveHeartbeat(Base):
+    """Agent heartbeat: queue depth, collection health and clock offset, as reported by the agent."""
+    __tablename__ = "live_heartbeat"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("live_device.id"), index=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    clock_offset_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    queue_depth: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    uptime_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    agent_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class FieldSession(Base):
+    """A named field test: one authorized device over a time window, with its collection configuration."""
+    __tablename__ = "field_session"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    device_id: Mapped[int] = mapped_column(ForeignKey("live_device.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(16), default="moving")  # stationary|moving
+    test_area: Mapped[str] = mapped_column(String(255), default="")
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    authorization_ref: Mapped[str] = mapped_column(String(255))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_by: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("case_record.id"), nullable=True)
+    evidence_id: Mapped[int | None] = mapped_column(ForeignKey("evidence_item.id"), nullable=True)
+    last_export_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class NetworkBaseline(Base):
+    """Statistics of the user's own field observations for one scope (PLMN+RAT or one cell). Derived from field
+    data, never operator-calibrated; frozen baselines are not recomputed."""
+    __tablename__ = "network_baseline"
+    __table_args__ = (UniqueConstraint("scope", "key", name="uq_baseline_scope_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scope: Mapped[str] = mapped_column(String(16))  # plmn_rat|cell
+    key: Mapped[str] = mapped_column(String(96))
+    mcc: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    mnc: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    rat: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    cell_identity: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    stats: Mapped[dict] = mapped_column(JSON, default=dict)
+    samples: Mapped[int] = mapped_column(Integer, default=0)
+    first_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    confidence: Mapped[str] = mapped_column(String(16), default="low")
+    frozen: Mapped[bool] = mapped_column(Boolean, default=False)
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

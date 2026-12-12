@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.alerts import alert_dict
-from app.api.deps import admin, viewer
+from app.api.deps import admin, analyst, viewer
 from app.core.audit import audit
 from app.core.db import get_db
 from app.core.timeutil import iso, utcnow
@@ -18,8 +18,10 @@ from app.ingestion import opencellid
 from app.live import cells as LC
 from app.live import devices as LD
 from app.live import opencellid_api as OA
+from app.live import pipeline as LP
 from app.live import sweeps as LS
-from app.models import Alert, Cell, CellSite, LiveCellObservation, LiveDevice, LiveSpectrumSweep, NetworkSource
+from app.models import (Alert, Cell, CellSite, LiveCellObservation, LiveDevice, LiveRawRecord, LiveRejectedRecord,
+                        LiveSpectrumSweep, NetworkSource)
 
 router = APIRouter(prefix="/api/live", tags=["live"])
 
@@ -132,12 +134,52 @@ async def ingest_cells(request: Request, db: Session = Depends(get_db), token: s
         recs = data["observations"] if isinstance(data, dict) else None
         if not isinstance(recs, list):
             raise ValueError
+        sv = data.get("schema_version", 1)
+        if isinstance(sv, bool) or not isinstance(sv, int):
+            raise ValueError
     except (ValueError, KeyError):
-        raise HTTPException(422, 'expected JSON {"observations": [...]}') from None
+        raise HTTPException(422, 'expected JSON {"observations": [...]} (optional "schema_version", "batch_id")') from None
     try:
-        return LC.ingest(db, dev, recs)
+        return LC.ingest(db, dev, recs, batch_id=data.get("batch_id"), schema_version=sv)
     except ValueError as e:
-        raise HTTPException(422, str(e)) from None
+        db.rollback()
+        raise HTTPException(422, str(e)[:200]) from None
+
+
+@router.post("/ingest/heartbeat")
+async def ingest_heartbeat(request: Request, db: Session = Depends(get_db), token: str | None = Depends(LD.device_token)):
+    """Agent health: queue depth, collection/API status, battery, clock. Returns the server time."""
+    dev = LD.authenticate(db, request, token)
+    try:
+        data = json.loads(await _body(request))
+        if not isinstance(data, dict):
+            raise ValueError("expected a JSON object")
+        return LP.heartbeat(db, dev, data)
+    except ValueError as e:
+        db.rollback()
+        raise HTTPException(422, str(e)[:200]) from None
+
+
+@router.get("/pipeline")
+def pipeline(hours: int = Query(24, ge=1, le=24 * 31), db: Session = Depends(get_db), _=Depends(viewer)):
+    """Delivery statistics per sensor: accepted/duplicate/rejected records, sequence gaps, latency, data gaps,
+    heartbeats, queue depth and clock offset."""
+    return LP.overview(db, hours)
+
+
+@router.get("/rejected")
+def rejected(device_id: int | None = None, limit: int = Query(100, ge=1, le=1000), db: Session = Depends(get_db),
+             _=Depends(analyst)):
+    q = db.query(LiveRejectedRecord)
+    if device_id:
+        q = q.filter(LiveRejectedRecord.device_id == device_id)
+    out = []
+    for r in q.order_by(LiveRejectedRecord.id.desc()).limit(limit).all():
+        raw = db.get(LiveRawRecord, r.raw_record_id) if r.raw_record_id else None
+        out.append({"id": r.id, "device_id": r.device_id, "batch_id": r.batch_id, "event_id": r.event_id,
+                    "received_at": iso(r.received_at), "reason": r.reason,
+                    "raw": json.loads(raw.payload) if raw else None, "raw_sha256": raw.sha256 if raw else None})
+    return out
 
 
 @router.post("/ingest/sweeps")
@@ -153,7 +195,12 @@ async def ingest_sweeps(request: Request, utc_offset_minutes: int = Query(0, ge=
             sweeps = data["sweeps"] if isinstance(data, dict) else None
             if not isinstance(sweeps, list):
                 raise ValueError('expected JSON {"sweeps": [...]} or text/csv rtl_power output')
-        return LS.ingest(db, dev, sweeps)
+        started = utcnow()
+        res = LS.ingest(db, dev, sweeps)
+        LP.record_batch(db, dev, "sweeps", 1, None, {"records": len(sweeps), "accepted": res.get("accepted", 0),
+                                                     "rejected": res.get("rejected", 0)}, [], started, [])
+        db.commit()
+        return res
     except (ValueError, KeyError, UnicodeDecodeError) as e:
         db.rollback()
         raise HTTPException(422, str(e)[:200]) from None

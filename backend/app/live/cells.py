@@ -28,11 +28,15 @@ from statistics import median
 from sqlalchemy.orm import Session
 
 from app.ingestion.identifiers import split_eci, validate_cell_identifiers, validate_plmn
+from app.core.timeutil import iso
+from app.live import baselines as LB
+from app.live import explain as LX
+from app.live import pipeline as LP
 from app.live.devices import live_source
 from app.models import Alert, Cell, CellSite, LiveCellObservation, LiveDevice, Measurement, NetworkSource
 from app.services.alerts import create_alert
 
-VERSION = "1.0.0"
+VERSION = "2.4.0"
 RATS = ("2G", "3G", "4G", "5G")
 RANGES = {"rsrp": (-156.0, -31.0), "rsrq": (-34.0, 3.0), "sinr": (-23.0, 40.0), "rssi": (-120.0, -10.0)}
 UNC = {"RSRP": 3.0, "RSRQ": 1.25, "SINR": None, "RSSI": None}
@@ -195,30 +199,123 @@ def _recent_alert(db: Session, detector: str, key: str, since: datetime) -> bool
     return False
 
 
-def _alert(db, dev, rule, key, severity, title, explanation, action, telemetry, confidence, obs_ts, fired):
+CATEGORY = {k: v["category"] for k, v in LX.RULES.items()}
+MEAS_KEYS = ("rat", "mcc", "mnc", "lac_tac", "cell_identity", "pci", "arfcn", "rsrp_dbm", "rsrq_db", "sinr_db",
+             "probe_lat", "probe_lon", "probe_accuracy_m", "location_source")
+
+
+def _alert(db, dev, rule, key, severity, title, explanation, action, telemetry, confidence, obs_ts, fired,
+           baseline=None, triggered=None):
     det = f"live:{rule}"
     if _recent_alert(db, det, key, datetime.now(UTC) - DEDUP):
         return
-    create_alert(db, category="RF_ANOMALY" if rule == "rsrp_jump" else "NETWORK_IDENTITY", severity=severity,
-                 title=title, explanation=explanation, detector=det, detector_version=VERSION, recommended_action=action,
-                 telemetry=telemetry | {"dedup_key": key, "device": dev.name, "device_id": dev.id},
-                 confidence=confidence, data_status="VERIFIED_SOURCE", observation_start=obs_ts, observation_end=obs_ts,
-                 commit=False, evidence_refs=[{"type": "live_cell_observation", "id": telemetry.get("observation_id")}])
+    replay = bool(telemetry.get("measurement_source") == "replay")
+    evidence = ([{"type": "live_cell_observation", "id": telemetry["observation_id"]}]
+                if telemetry.get("observation_id") else [])
+    if telemetry.get("raw_record_id"):
+        evidence.append({"type": "live_raw_record", "id": telemetry["raw_record_id"],
+                         "sha256": telemetry.get("raw_record_sha256")})
+    xpl = LX.build(rule, severity=severity, confidence=confidence, triggered=triggered,
+                   measurements={k: telemetry[k] for k in MEAS_KEYS if telemetry.get(k) is not None} |
+                   {k: v for k, v in telemetry.items() if k not in MEAS_KEYS and k not in (
+                       "observation_id", "raw_record_id", "raw_record_sha256", "measurement_source",
+                       "validation_warnings")},
+                   baseline=baseline, evidence=evidence, quality=telemetry.get("validation_warnings") or [],
+                   replay=replay)
+    create_alert(db, category=CATEGORY.get(rule, "NETWORK_IDENTITY"), severity=severity,
+                 title=("[REPLAY] " if replay else "") + title, explanation=explanation, detector=det,
+                 detector_version=VERSION, recommended_action=action,
+                 telemetry=telemetry | {"dedup_key": key, "device": dev.name, "device_id": dev.id, "explanation": xpl},
+                 confidence=confidence, score=xpl["confidence_score"], score_kind="rule",
+                 data_status="DERIVED" if replay else "VERIFIED_SOURCE", observation_start=obs_ts,
+                 observation_end=obs_ts, commit=False, evidence_refs=evidence)
     fired.append(rule)
 
 
-def ingest(db: Session, dev: LiveDevice, records: list[dict]) -> dict:
+def provenance(raw: dict, o: dict, received: datetime) -> dict:
+    """v2.4 provenance fields and data-quality warnings for one normalised record."""
+    src = raw.get("measurement_source") or "live"
+    if src not in LP.MEASUREMENT_SOURCES:
+        raise ValueError("measurement_source must be live or replay")
+    seq = raw.get("seq")
+    if seq is not None and (isinstance(seq, bool) or not isinstance(seq, int) or seq < 0):
+        raise ValueError("seq must be a non-negative integer")
+    ls = raw.get("location_source")
+    if ls is not None and ls not in LP.LOCATION_SOURCES:
+        raise ValueError("location_source must be one of " + "/".join(LP.LOCATION_SOURCES))
+    if o["lat"] is None:
+        ls = "none"
+    age = _num(raw, "location_age_s", 0, 7 * 86400)
+    tr = raw.get("transition")
+    tr = str(tr)[:32] if tr not in (None, "") else None
+    warn = []
+    if o["acc"] is not None and o["acc"] > 100:
+        warn.append(f"low location accuracy ({o['acc']:.0f} m)")
+    if age is not None and age > 120:
+        warn.append(f"location is {age:.0f} s old")
+    if o["registered"] and o["rat"] in ("4G", "5G") and o["rsrp"] is None:
+        warn.append("serving cell reported without RSRP")
+    if o["observed_at"] > received + timedelta(seconds=30):
+        warn.append("observed_at is ahead of the server clock (check the phone's automatic time)")
+    if o["registered"] and o["mcc"] is None:
+        warn.append("serving cell without PLMN (MCC/MNC not exposed by this modem)")
+    lat_ms = round((received - o["observed_at"]).total_seconds() * 1000, 1)
+    return {"measurement_source": src, "seq": seq, "location_source": ls, "location_age_s": age, "transition": tr,
+            "validation_status": "valid_with_warnings" if warn else "valid", "validation_warnings": warn or None,
+            "ingest_latency_ms": lat_ms}
+
+
+def ingest(db: Session, dev: LiveDevice, records: list[dict], batch_id: str | None = None,
+           schema_version: int = 1) -> dict:
+    """Validate, store and evaluate a batch of cell records. Idempotent per event_id; every record is accounted
+    for as accepted, duplicate or rejected (rejected records are stored with their reason, never dropped)."""
     if len(records) > MAX_BATCH:
         raise ValueError(f"at most {MAX_BATCH} records per batch")
-    accepted, rejected, reasons, fired = 0, 0, {}, []
+    if schema_version not in LP.SCHEMA_VERSIONS:
+        raise ValueError(f"unsupported schema_version {schema_version}")
+    batch_id = LP.check_batch_id(batch_id)
+    started = datetime.now(UTC)
+    accepted, rejected, duplicates, reasons, fired = 0, 0, 0, {}, []
+    acked, rejected_list, seqs, latencies, seen = [], [], [], [], set()
     src = live_source(db)
+
+    def _reject(raw_row, eid, reason):
+        nonlocal rejected
+        rejected += 1
+        reasons[reason[:80]] = reasons.get(reason[:80], 0) + 1
+        LP.reject(db, dev, raw_row, batch_id, eid, reason)
+        rejected_list.append({"event_id": eid, "reason": reason[:200]})
+        if eid:
+            acked.append(eid)
+
     for raw in records:
+        if not isinstance(raw, dict):
+            _reject(LP.store_raw(db, dev, raw, batch_id, None), None, "record is not a JSON object")
+            continue
+        try:
+            eid = LP.check_event_id(raw.get("event_id"))
+        except ValueError as e:
+            _reject(LP.store_raw(db, dev, raw, batch_id, None), None, str(e))
+            continue
+        if eid and (eid in seen or LP.event_exists(db, eid)):
+            duplicates += 1
+            acked.append(eid)
+            continue
+        if eid:
+            seen.add(eid)
+        raw_row = LP.store_raw(db, dev, raw, batch_id, eid)
+        forb = LP.find_forbidden(raw)
+        if forb:
+            _reject(raw_row, eid, "subscriber identifier key(s) never accepted: " + ", ".join(forb[:5]) +
+                    " (values were redacted before storage)")
+            continue
         try:
             o = normalise(raw)
+            prov = provenance(raw, o, started)
         except (TypeError, ValueError) as e:
-            rejected += 1
-            reasons[str(e)[:80]] = reasons.get(str(e)[:80], 0) + 1
+            _reject(raw_row, eid, str(e))
             continue
+        replay = prov["measurement_source"] == "replay"
         cell, how = _find_cell(db, o)
         newly_observed = False
         if cell is None and o["registered"] and o["cell_identity"] is not None:
@@ -229,32 +326,50 @@ def ingest(db: Session, dev: LiveDevice, records: list[dict]) -> dict:
                                   lac_tac=o["lac_tac"], cell_identity=o["cell_identity"], pci=o["pci"], arfcn=o["arfcn"],
                                   registered=o["registered"], rsrp=o["rsrp"], rsrq=o["rsrq"], sinr=o["sinr"],
                                   rssi=o["rssi"], probe_lat=o["lat"], probe_lon=o["lon"], probe_accuracy_m=o["acc"],
-                                  matched_cell_id=cell.id if cell else None, match_source=how)
+                                  matched_cell_id=cell.id if cell else None, match_source=how, event_id=eid,
+                                  schema_version=schema_version, batch_id=batch_id, raw_record_id=raw_row.id,
+                                  received_at=started, **prov)
         db.add(row)
         db.flush()
         accepted += 1
+        if eid:
+            acked.append(eid)
+        if prov["seq"] is not None:
+            seqs.append(prov["seq"])
+        if not replay:
+            latencies.append(prov["ingest_latency_ms"])
         if cell is not None and o["registered"]:
+            how_m = ("replayed recording of UE modem reports" if replay else "UE modem report (Android TelephonyManager)")
             meas = [dict(cell_id=cell.id, metric=m, value=round(o[m.lower()], 2), missing_reason=None, unit=UNIT[m],
-                         observed_at=o["observed_at"], method=f"UE modem report (Android TelephonyManager) via device "
-                         f"'{dev.name}'", calibration_ref=None, uncertainty=UNC[m], data_status="VERIFIED_SOURCE",
+                         observed_at=o["observed_at"], method=f"{how_m} via device '{dev.name}'", calibration_ref=None,
+                         uncertainty=UNC[m], data_status="DERIVED" if replay else "VERIFIED_SOURCE",
                          source_id=src.id, probe_lat=o["lat"], probe_lon=o["lon"])
                     for m in ("RSRP", "RSRQ", "SINR", "RSSI") if o[m.lower()] is not None]
             if meas:
                 db.bulk_insert_mappings(Measurement, meas)
         if how == "observed" and o["registered"] and o["lat"] is not None:
             _refine_site(db, cell)
+        o["_replay"], o["_prov"] = replay, prov
         if o["registered"]:
             _rules(db, dev, o, row, cell, how, newly_observed, fired)
+        else:
+            _neighbour_rules(db, dev, o, row, fired)
     dev.records_received = (dev.records_received or 0) + accepted
+    res = {"records": len(records), "accepted": accepted, "duplicates": duplicates, "rejected": rejected}
+    LP.record_batch(db, dev, "cells", schema_version, batch_id, res, seqs, started, latencies)
+    _sensor_integrity(db, dev, fired)
     db.commit()
-    return {"accepted": accepted, "rejected": rejected, "reject_reasons": reasons, "indicators_raised": fired}
+    return {"accepted": accepted, "rejected": rejected, "duplicates": duplicates, "reject_reasons": reasons,
+            "rejected_records": rejected_list[:100], "acked_event_ids": acked, "batch_id": batch_id,
+            "schema_version": schema_version, "indicators_raised": fired, "server_time": iso(started)}
 
 
 def _rules(db, dev, o, row, cell, how, newly_observed, fired):
     ident = f"{o['rat']} {o['mcc']}-{o['mnc']} TAC/LAC {o['lac_tac']} CI {o['cell_identity']}"
     base = {"observation_id": row.id, "rat": o["rat"], "mcc": o["mcc"], "mnc": o["mnc"], "lac_tac": o["lac_tac"],
             "cell_identity": o["cell_identity"], "pci": o["pci"], "arfcn": o["arfcn"], "rsrp_dbm": o["rsrp"],
-            "probe_lat": o["lat"], "probe_lon": o["lon"], "probe_accuracy_m": o["acc"]}
+            "probe_lat": o["lat"], "probe_lon": o["lon"], "probe_accuracy_m": o["acc"], "rsrq_db": o["rsrq"],
+            "sinr_db": o["sinr"]} | _prov_telemetry(o, row)
     ts = o["observed_at"]
     indicators = []
     # unknown cell (only meaningful when a reference list for this PLMN is loaded)
@@ -262,7 +377,7 @@ def _rules(db, dev, o, row, cell, how, newly_observed, fired):
         nref = _reference_count(db, o["mcc"], o["mnc"])
         if nref:
             indicators.append("unknown_cell")
-            _alert(db, dev, "unknown_cell", f"{dev.id}:{ident}", "medium", f"Serving cell not in reference list: {ident}",
+            _alert(db, dev, "unknown_cell", f"{dev.id}:{ident}", "low", f"Serving cell not in reference list: {ident}",
                    f"Device '{dev.name}' camped on a cell that is not among the {nref} reference cells loaded for PLMN "
                    f"{o['mcc']}-{o['mnc']}. Reference lists (e.g. crowdsourced OpenCelliD) are incomplete and new cells "
                    "are deployed routinely, so on its own this is weak evidence.", "Compare with a fresh reference import "
@@ -314,11 +429,216 @@ def _rules(db, dev, o, row, cell, how, newly_observed, fired):
                        "Correlate with device movement (probe location) and other devices.",
                        base | {"history_median_dbm": med, "history_mad_db": mad, "robust_z": z, "history_n": len(hist)},
                        "low", ts, fired)
+    indicators += _rules_v24(db, dev, o, row, cell, how, base, ident, fired)
     strong = o["rsrp"] is not None and o["rsrp"] > -75
+    identity = [i for i in indicators if i in IDENTITY_INDICATORS]
+    indicators = identity
     if len(indicators) >= 2 or ("unknown_cell" in indicators and strong):
         _alert(db, dev, "combined", f"{dev.id}:{ident}", "high", f"Multiple rogue-cell indicators: {ident}",
                "Several independent indicators co-occur on this cell (" + ", ".join(indicators + (["strong signal"] if
                strong else [])) + "). This pattern matches published rogue-base-station heuristics but is still an "
                "observation, not a confirmed incident.", "Preserve the observations as evidence (Alert Center → attach "
                "to case), repeat with a second device, and escalate per your incident procedure.",
-               base | {"indicators": indicators, "strong_signal": strong}, "medium", ts, fired)
+               base | {"indicators": indicators, "strong_signal": strong}, "medium", ts, fired, triggered=indicators)
+
+
+FAR_M = 15000.0
+IDENTITY_INDICATORS = {"unknown_cell", "identity_conflict", "rat_downgrade", "rsrp_jump", "pci_conflict",
+                       "location_signal_inconsistency"}
+
+
+def _prov_telemetry(o: dict, row: LiveCellObservation) -> dict:
+    prov = o.get("_prov") or {}
+    raw_sha = None
+    if row.raw_record_id:
+        raw_sha = db_sha(row)
+    return {"raw_record_id": row.raw_record_id, "raw_record_sha256": raw_sha,
+            "measurement_source": prov.get("measurement_source", "live"),
+            "location_source": prov.get("location_source"), "validation_warnings": prov.get("validation_warnings"),
+            "event_id": row.event_id, "seq": row.seq}
+
+
+def db_sha(row: LiveCellObservation) -> str | None:
+    from sqlalchemy.orm import object_session
+
+    from app.models import LiveRawRecord
+    sess = object_session(row)
+    rr = sess.get(LiveRawRecord, row.raw_record_id) if sess else None
+    return rr.sha256 if rr else None
+
+
+def _dist_m(lat1, lon1, lat2, lon2) -> float:
+    r = 6371008.8
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(h)))
+
+
+def _live_q(db):
+    from sqlalchemy import or_
+    return db.query(LiveCellObservation).filter(or_(LiveCellObservation.measurement_source.is_(None),
+                                                    LiveCellObservation.measurement_source != "replay"))
+
+
+def _rules_v24(db, dev, o, row, cell, how, base, ident, fired) -> list[str]:
+    """v2.4 serving-cell rules. Each returns an indicator name when it fires; all are observations."""
+    ts, out = o["observed_at"], []
+    q = _live_q(db) if not o.get("_replay") else db.query(LiveCellObservation)
+    # previous serving report from this device
+    prev = q.filter(LiveCellObservation.device_id == dev.id, LiveCellObservation.registered.is_(True),
+                    LiveCellObservation.id != row.id, LiveCellObservation.observed_at <= ts,
+                    LiveCellObservation.observed_at >= ts - timedelta(seconds=120))\
+        .order_by(LiveCellObservation.observed_at.desc(), LiveCellObservation.id.desc()).first()
+    # 1. cell identity change while stationary, to a cell this device never used before
+    if (prev is not None and o["cell_identity"] is not None and prev.cell_identity is not None
+            and prev.cell_identity != o["cell_identity"] and prev.rat == o["rat"] and o["lat"] is not None
+            and prev.probe_lat is not None):
+        moved = _dist_m(prev.probe_lat, prev.probe_lon, o["lat"], o["lon"])
+        seen_before = q.filter(LiveCellObservation.device_id == dev.id, LiveCellObservation.registered.is_(True),
+                               LiveCellObservation.cell_identity == o["cell_identity"],
+                               LiveCellObservation.id != row.id).first() is not None
+        if moved < 30 and not seen_before:
+            out.append("cell_identity_change")
+            _alert(db, dev, "cell_identity_change", f"{dev.id}:{ident}", "low",
+                   f"Serving cell changed while stationary: {ident}",
+                   f"The serving cell changed from CI {prev.cell_identity} to CI {o['cell_identity']} (never used by "
+                   f"this device before) while the phone moved {moved:.0f} m. Load balancing also does this.",
+                   "Check whether the new cell is in the reference list and whether the phone returns.",
+                   base | {"previous_cell_identity": prev.cell_identity, "previous_observation_id": prev.id,
+                           "moved_m": round(moved, 1)}, "low", ts, fired)
+    # 2. PCI conflict: same PCI + ARFCN, different identity, within 2 km, last 7 days
+    if o["pci"] is not None and o["arfcn"] is not None and o["cell_identity"] is not None and o["lat"] is not None:
+        others = q.filter(LiveCellObservation.rat == o["rat"], LiveCellObservation.pci == o["pci"],
+                          LiveCellObservation.arfcn == o["arfcn"], LiveCellObservation.registered.is_(True),
+                          LiveCellObservation.cell_identity.isnot(None),
+                          LiveCellObservation.cell_identity != o["cell_identity"],
+                          LiveCellObservation.mcc == o["mcc"], LiveCellObservation.mnc == o["mnc"],
+                          LiveCellObservation.probe_lat.isnot(None),
+                          LiveCellObservation.observed_at >= ts - timedelta(days=7)).limit(200).all()
+        near = [x for x in others if _dist_m(x.probe_lat, x.probe_lon, o["lat"], o["lon"]) < 2000]
+        if near:
+            other = near[0]
+            out.append("pci_conflict")
+            _alert(db, dev, "pci_conflict", f"{ident}:{other.cell_identity}", "medium",
+                   f"PCI {o['pci']} on ARFCN {o['arfcn']} used by two cells: {ident}",
+                   f"CI {o['cell_identity']} and CI {other.cell_identity} were both observed as serving cells with PCI "
+                   f"{o['pci']} on ARFCN {o['arfcn']} within 2 km. Operators plan PCIs to avoid this; it can also be "
+                   "a modem decoding error.", "Check both cells in the reference list and re-measure here.",
+                   base | {"other_cell_identity": other.cell_identity, "other_observation_id": other.id,
+                           "distance_m": round(_dist_m(other.probe_lat, other.probe_lon, o["lat"], o["lon"]), 1)},
+                   "low", ts, fired)
+    # 3. abnormal RSRQ vs the cell's own baseline (RSRP normal)
+    bl = LB.for_cell(db, o["mcc"], o["mnc"], o["rat"], o["cell_identity"]) if not o.get("_replay") else None
+    if bl is not None and o["rsrq"] is not None:
+        st = (bl.stats or {}).get("rsrq") or {}
+        sp = (bl.stats or {}).get("rsrp") or {}
+        if st.get("n", 0) >= LB.MIN_SAMPLES_FOR_RULES:
+            z = (o["rsrq"] - st["median"]) / max(st["mad"], 1.0)
+            rsrp_ok = o["rsrp"] is None or not sp or abs(o["rsrp"] - sp["median"]) <= max(2 * sp["mad"], 6)
+            if abs(z) > 4 and abs(o["rsrq"] - st["median"]) > 6 and rsrp_ok:
+                out.append("abnormal_rsrq")
+                _alert(db, dev, "abnormal_rsrq", f"{dev.id}:{ident}", "low",
+                       f"RSRQ {o['rsrq']:.1f} dB vs baseline {st['median']:.1f} dB: {ident}",
+                       f"RSRQ differs from this cell's baseline ({bl.samples} samples) by {o['rsrq'] - st['median']:+.1f}"
+                       f" dB (robust z = {z:.1f}) while RSRP is within its usual range; interference or load is likely.",
+                       "Compare with the baseline's hour-of-day profile; check an SDR noise floor if available.",
+                       base | {"baseline_rsrq_median_db": st["median"], "baseline_rsrq_mad_db": st["mad"],
+                               "robust_z": round(z, 2)}, "low", ts, fired, baseline=LB.ref(bl))
+    # 4. the same global cell identity received well at two distant places within 24 h
+    if o["cell_identity"] is not None and o["mcc"] and o["lat"] is not None and o["rsrp"] is not None \
+            and o["rsrp"] > -100:
+        far = None
+        for x in q.filter(LiveCellObservation.registered.is_(True), LiveCellObservation.rat == o["rat"],
+                          LiveCellObservation.mcc == o["mcc"], LiveCellObservation.mnc == o["mnc"],
+                          LiveCellObservation.cell_identity == o["cell_identity"], LiveCellObservation.id != row.id,
+                          LiveCellObservation.probe_lat.isnot(None), LiveCellObservation.rsrp > -100,
+                          LiveCellObservation.observed_at >= ts - timedelta(hours=24)).limit(500).all():
+            d = _dist_m(x.probe_lat, x.probe_lon, o["lat"], o["lon"])
+            if d > FAR_M and (far is None or d > far[1]):
+                far = (x, d)
+        if far is not None:
+            x, d = far
+            refd = None
+            if how == "reference" and cell is not None:
+                site = db.get(CellSite, cell.site_id)
+                if site is not None and site.latitude is not None:
+                    refd = round(_dist_m(site.latitude, site.longitude, o["lat"], o["lon"]))
+            out.append("location_signal_inconsistency")
+            _alert(db, dev, "location_signal_inconsistency", f"{ident}", "medium",
+                   f"Same cell received {d / 1000:.1f} km apart: {ident}",
+                   f"This global cell identity was received with RSRP above -100 dBm here and {d / 1000:.1f} km away "
+                   f"(observation #{x.id}, {iso(x.observed_at)}). One cell is rarely received well at both places; a "
+                   "cell copying another's identity would produce this. GPS errors or a wrong PLMN decode can too.",
+                   "Check both positions' GPS accuracy and compare with the reference position and another device.",
+                   base | {"other_observation_id": x.id, "other_lat": x.probe_lat, "other_lon": x.probe_lon,
+                           "other_rsrp_dbm": x.rsrp, "distance_m": round(d), "limit_m": FAR_M,
+                           "reference_distance_m": refd}, "low", ts, fired)
+    # 5. flapping: ≥6 serving-cell changes within 5 minutes
+    recent = q.filter(LiveCellObservation.device_id == dev.id, LiveCellObservation.registered.is_(True),
+                      LiveCellObservation.cell_identity.isnot(None),
+                      LiveCellObservation.observed_at >= ts - timedelta(minutes=5),
+                      LiveCellObservation.observed_at <= ts).order_by(LiveCellObservation.observed_at).all()
+    changes = sum(1 for a, b in zip(recent, recent[1:], strict=False) if a.cell_identity != b.cell_identity)
+    if changes >= 6:
+        out.append("cell_flapping")
+        _alert(db, dev, "cell_flapping", f"{dev.id}:flap", "low", f"Serving cell changed {changes}× in 5 min",
+               f"{changes} serving-cell changes among {len({r.cell_identity for r in recent})} cells in 5 minutes.",
+               "Check the GPS track and RSRP of the cells involved.",
+               base | {"changes_5min": changes, "cells": sorted({r.cell_identity for r in recent})[:20]}, "low", ts, fired)
+    return out
+
+
+def _neighbour_rules(db, dev, o, row, fired) -> None:
+    """Suspicious neighbour: new PCI on a channel, very strong, where this device has a neighbour history."""
+    if o.get("_replay") or o["pci"] is None or o["rsrp"] is None or o["rsrp"] <= -70:
+        return
+    ts = o["observed_at"]
+    q = _live_q(db).filter(LiveCellObservation.device_id == dev.id, LiveCellObservation.registered.is_(False),
+                           LiveCellObservation.rat == o["rat"], LiveCellObservation.id != row.id,
+                           LiveCellObservation.observed_at >= ts - timedelta(days=7))
+    if o["arfcn"] is not None:
+        q = q.filter(LiveCellObservation.arfcn == o["arfcn"])
+    if q.count() < 50 or q.filter(LiveCellObservation.pci == o["pci"]).first() is not None:
+        return
+    ident = f"{o['rat']} neighbour PCI {o['pci']} ARFCN {o['arfcn']}"
+    base = {"observation_id": row.id, "rat": o["rat"], "pci": o["pci"], "arfcn": o["arfcn"], "rsrp_dbm": o["rsrp"],
+            "rsrq_db": o["rsrq"], "probe_lat": o["lat"], "probe_lon": o["lon"], "probe_accuracy_m": o["acc"],
+            "neighbour_history_7d": q.count()} | _prov_telemetry(o, row)
+    _alert(db, dev, "suspicious_neighbour", f"{dev.id}:{ident}", "low", f"New very strong neighbour: {ident}",
+           f"A neighbour with PCI {o['pci']} (not seen by this device on this channel in 7 days, among "
+           f"{base['neighbour_history_7d']} neighbour reports) appeared at {o['rsrp']:.0f} dBm.",
+           "Revisit and check whether it persists; look for it in the reference list.", base, "low", ts, fired)
+
+
+def _sensor_integrity(db, dev, fired) -> None:
+    """Data-quality observations about the sensor itself: sequence gaps, clock offset, report bursts."""
+    from app.models import LiveIngestBatch
+    db.flush()
+    now = datetime.now(UTC)
+    b = db.query(LiveIngestBatch).filter(LiveIngestBatch.device_id == dev.id).order_by(LiveIngestBatch.id.desc()).first()
+    tel = {"device": dev.name, "measurement_source": "live"}
+    if b is not None and b.seq_gaps:
+        _alert(db, dev, "sensor_integrity", f"{dev.id}:seqgap", "low", f"{b.seq_gaps} records missing from '{dev.name}'",
+               f"The agent numbered its records but {b.seq_gaps} sequence numbers before #{b.seq_last} never arrived "
+               "(lost queue, agent restarted with a new queue file, or records deleted on the phone).",
+               "Check the agent log and queue on the phone.",
+               tel | {"seq_gaps": b.seq_gaps, "seq_first": b.seq_first, "seq_last": b.seq_last, "batch_id": b.batch_id},
+               "medium", now, fired)
+    if dev.clock_offset_s is not None and abs(dev.clock_offset_s) > 30:
+        _alert(db, dev, "sensor_integrity", f"{dev.id}:clock", "low", f"Clock of '{dev.name}' off by "
+               f"{dev.clock_offset_s:+.0f} s", "Observation timestamps come from the phone's clock; an offset this "
+               "large shifts every timestamp and can hide or create gaps.", "Enable automatic date & time on the phone.",
+               tel | {"clock_offset_s": dev.clock_offset_s}, "high", now, fired)
+    iv = (dev.diagnostics or {}).get("interval_s")
+    if isinstance(iv, (int, float)) and iv > 0:
+        n = _live_q(db).filter(LiveCellObservation.device_id == dev.id, LiveCellObservation.registered.is_(True),
+                               LiveCellObservation.observed_at >= now - timedelta(minutes=10)).count()
+        expected = 600 / iv
+        if n > 3 * expected + 5:
+            _alert(db, dev, "reporting_rate_anomaly", f"{dev.id}:burst", "low",
+                   f"'{dev.name}' reported {n} serving-cell records in 10 min (expected ≈{expected:.0f})",
+                   "More records than the collection interval allows: several agents may share one token, or the clock "
+                   "jumped.", "Check that only one agent uses this device token.",
+                   tel | {"records_10min": n, "expected_10min": round(expected, 1), "interval_s": iv}, "medium", now,
+                   fired)
