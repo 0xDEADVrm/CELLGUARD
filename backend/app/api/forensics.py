@@ -141,6 +141,23 @@ def evidence_from_alert(case_id: int, alert_id: int, db: Session = Depends(get_d
                 "confidence": a.confidence, "explanation": a.explanation, "telemetry": a.telemetry,
                 "evidence_refs": a.evidence_refs, "detector": a.detector, "detector_version": a.detector_version,
                 "data_status": a.data_status, "snapshot_taken_at": iso(utcnow())}
+    from app.models import LiveCellObservation, LiveRawRecord
+    raws = []
+    for ref in a.evidence_refs or []:  # v2.4: preserve the raw sensor records and original timestamps
+        if ref.get("type") == "live_raw_record" and ref.get("id"):
+            r = db.get(LiveRawRecord, ref["id"])
+            if r:
+                raws.append({"raw_record_id": r.id, "sha256": r.sha256, "received_at": iso(r.received_at),
+                             "event_id": r.event_id, "payload": r.payload})
+        if ref.get("type") == "live_cell_observation" and ref.get("id"):
+            o = db.get(LiveCellObservation, ref["id"])
+            if o:
+                snapshot.setdefault("observations", []).append(
+                    {"id": o.id, "observed_at_device": iso(o.observed_at), "received_at_server": iso(o.received_at),
+                     "event_id": o.event_id, "seq": o.seq, "measurement_source": o.measurement_source,
+                     "location_source": o.location_source, "raw_record_id": o.raw_record_id})
+    if raws:
+        snapshot["raw_records"] = raws
     data = json.dumps(snapshot, indent=2, sort_keys=True, default=str).encode()
     item = EV.acquire(db, c, data, f"alert-{a.id}.json", f"Snapshot of alert #{a.id}: {a.title}",
                       f"CELLGUARD alert store (detector {a.detector})", "Application export of alert record + telemetry",

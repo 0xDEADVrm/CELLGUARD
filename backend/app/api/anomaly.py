@@ -13,7 +13,7 @@ from app.detection.features import ML_FEATURES, RULE_FLAGS, build_allowlist, to_
 from app.detection.rules import RULES, RULESET_VERSION, SEV_RANK, evaluate_rules
 from app.detection.telemetry import ANOMALY_KINDS, generate_sequence
 from app.ingestion.synthetic import build_network
-from app.models import Cell, Measurement, ModelRegistry
+from app.models import Alert, Cell, Measurement, ModelRegistry
 from app.services import model_store
 from app.services.alerts import create_alert
 
@@ -144,3 +144,88 @@ def scan(z_threshold: float = 4.0, db: Session = Depends(get_db), user=Depends(a
     db.commit()
     audit(db, user.username, "scan_measurements", "alert", detail={"created": len(created)})
     return {"alerts_created": [a.id for a in created]}
+
+
+# ------------------------------------------------------------------ v2.4 explainability and evaluation reports
+
+FP_REASONS_ML = ["The model was trained on SYNTHETIC telemetry; real handset behaviour differs (device models, "
+                 "Android versions, indoor/outdoor).",
+                 "Unsupervised scores rank how unusual a window is; unusual is not the same as malicious.",
+                 "The threshold was set for a target false-positive rate on synthetic validation data only."]
+
+
+@router.get("/explain/{alert_id}")
+def explain(alert_id: int, db: Session = Depends(get_db), _=Depends(viewer)):
+    """Why an alert was raised: rules, measurements, baseline, model version and calibration, data-quality warnings,
+    known false-positive causes, and the analyst's verdict so far."""
+    a = db.get(Alert, alert_id)
+    if not a:
+        raise HTTPException(404, "alert not found")
+    t = a.telemetry or {}
+    base = {"alert_id": a.id, "detector": a.detector, "detector_version": a.detector_version, "severity": a.severity,
+            "classification": a.classification, "data_status": a.data_status, "disposition": a.disposition,
+            "score": a.score, "score_kind": a.score_kind,
+            "score_note": ("Ranking score: higher = more unusual. Not a probability, and not a probability of malicious "
+                           "activity.") if a.score_kind != "calibrated_probability" else "Calibrated probability."}
+    if isinstance(t.get("explanation"), dict):  # live rules (v2.4)
+        return base | {"kind": "live_rule", **t["explanation"], "calibration_status": "not applicable (rule)"}
+    if t.get("model_id"):  # ML stream alert
+        reg = db.get(ModelRegistry, t["model_id"])
+        rules_hit = [r.strip() for r in a.explanation.split("Rules:", 1)[1].split(".", 1)[0].split(",")] \
+            if a.explanation.startswith("Rules:") else []
+        return base | {"kind": "ml", "triggered_rules": rules_hit,
+                       "feature_contributions": t.get("contributions", []), "features": t.get("features", {}),
+                       "model": {"id": reg.id, "algorithm": reg.algorithm, "version": reg.version,
+                                 "trained_at": iso(reg.trained_at), "sha256": reg.parameters_json.get("sha256"),
+                                 "threshold": reg.parameters_json.get("threshold"),
+                                 "seed": reg.metrics_json.get("seed")} if reg else None,
+                       "baseline": "robust scaler centre (median) of the synthetic training windows",
+                       "calibration_status": "uncalibrated (threshold chosen for a target FPR on synthetic validation "
+                                             "data)", "data_quality_warnings": ["synthetic test telemetry"],
+                       "limitations": FP_REASONS_ML, "measurement_source": "simulated"}
+    return base | {"kind": "other", "explanation": a.explanation, "telemetry": t,
+                   "calibration_status": "not applicable", "limitations": [], "data_quality_warnings": []}
+
+
+@router.get("/false-positives")
+def false_positives(db: Session = Depends(get_db), _=Depends(viewer)):
+    """Per-detector analyst verdicts. FP rate = false_positive+benign over reviewed; unreviewed alerts are excluded,
+    so the figure only describes what analysts have reviewed."""
+    out: dict = {}
+    for det, disp in db.query(Alert.detector, Alert.disposition).all():
+        d = out.setdefault(det, {"detector": det, "total": 0, "reviewed": 0, "true_positive": 0, "false_positive": 0,
+                                 "benign": 0, "needs_more_data": 0, "confirmed_incident": 0})
+        d["total"] += 1
+        if disp:
+            d["reviewed"] += 1
+            d[disp] = d.get(disp, 0) + 1
+    for d in out.values():
+        neg = d["false_positive"] + d["benign"]
+        decided = neg + d["true_positive"] + d["confirmed_incident"]
+        d["false_positive_rate_reviewed"] = round(neg / decided, 4) if decided else None
+    return {"detectors": sorted(out.values(), key=lambda d: -d["total"]),
+            "note": "Computed from analyst dispositions in the Alert Center; not a validated detector accuracy."}
+
+
+@router.get("/evaluation-report/{model_id}")
+def evaluation_report(model_id: int, db: Session = Depends(get_db), _=Depends(viewer)):
+    """Reproducible evaluation record of one model version: seed, dataset description and hash, metrics,
+    confusion matrix, latency, and the command that reproduces it."""
+    import hashlib
+    import json as _json
+    m = db.get(ModelRegistry, model_id)
+    if not m:
+        raise HTTPException(404, "model not found")
+    ev = m.metrics_json or {}
+    ds = m.dataset_json or {}
+    return {"model": {"id": m.id, "name": m.name, "version": m.version, "algorithm": m.algorithm,
+                      "trained_at": iso(m.trained_at), "active": m.is_active, "sha256": m.parameters_json.get("sha256"),
+                      "threshold": m.parameters_json.get("threshold"), "features": m.parameters_json.get("features")},
+            "seed": ev.get("seed"), "dataset": ds,
+            "dataset_sha256": hashlib.sha256(_json.dumps(ds, sort_keys=True).encode()).hexdigest(),
+            "selected_detector": ev.get("selected_detector"), "selection_basis": ev.get("selection_basis"),
+            "metrics": (ev.get("results") or {}).get(ev.get("selected_detector")),
+            "all_detectors": ev.get("results"), "protocol": ev.get("protocol"),
+            "evaluation": ev, "validation_kind": "simulated (synthetic telemetry); not a field validation",
+            "reproduce": f"POST /api/anomaly/evaluate {{\"seed\": {ev.get('seed')}, \"target_fpr\": "
+                         f"{ev.get('target_fpr_validation', 0.01)}}} → identical metrics (deterministic seed)"}
